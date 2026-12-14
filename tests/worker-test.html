@@ -132,11 +132,50 @@
   r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'c2', receipt: { name: 'rejected.pdf', mime: 'application/pdf' } });
   ok('반려 건 증빙 교체 거부(409)', r.status === 409, 'status=' + r.status + ' error=' + (r.data && r.data.error));
 
-  // 15) CORS preflight
+  // 15) 다중 증빙 — 여러 파일 한 번에 / 추가 / 교체 / 예전 단일 receipt 호환 / 상한
+  r = await call('/api/submit', { studentId: 's1', pin: '1234', request: { id: 'm1', date: '2026-12-14', projectId: 'p1', type: 'travel', travelType: '국내출장', place: '대전 KAIST', purpose: '측정', note: '숙박비는 지원 비용으로 처리', startDate: '2026-12-16', endDate: '2026-12-18' } });
+  ok('출장 종류·기타 포함 출장 접수', r.status === 200 && r.data.request.travelType === '국내출장' && r.data.request.note === '숙박비는 지원 비용으로 처리', 'status=' + r.status);
+
+  const twoFile = [
+    { name: '티켓.pdf', mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,AAA' },
+    { name: '영수증.png', mime: 'image/png', dataUrl: 'data:image/png;base64,BBB' }
+  ];
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'm1', receipts: twoFile, receipt: twoFile[0] });
+  let m1 = (r.data.state.requests || []).find(x => x.id === 'm1') || {};
+  ok('POST /api/receipt 여러 파일 한 번에 첨부', r.status === 200 && r.data.count === 2 && (m1.receipts || []).length === 2, 'status=' + r.status + ' count=' + r.data.count);
+  ok('다중 첨부 시 단일 receipt 도 첫 파일로 유지', m1.receipt && m1.receipt.name === '티켓.pdf', m1.receipt && m1.receipt.name);
+  ok('처음 첨부는 교체(replaced)가 아니다', r.data.replaced === false);
+
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'm1', mode: 'add', receipts: [{ name: '거래명세서.pdf', mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,CCC' }] });
+  m1 = (r.data.state.requests || []).find(x => x.id === 'm1') || {};
+  ok('증빙 추가(mode=add)는 기존 파일을 유지', r.status === 200 && r.data.count === 3 && (m1.receipts || []).map(x => x.name).join(',') === '티켓.pdf,영수증.png,거래명세서.pdf', (m1.receipts || []).map(x => x.name).join(','));
+
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'm1', mode: 'replace', receipts: [{ name: '정산서.pdf', mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,DDD' }] });
+  m1 = (r.data.state.requests || []).find(x => x.id === 'm1') || {};
+  ok('증빙 교체(mode=replace)는 목록을 비우고 새 파일만', r.status === 200 && r.data.replaced === true && r.data.count === 1 && (m1.receipts || [])[0].name === '정산서.pdf', 'count=' + r.data.count);
+
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'm1', receipt: { name: 'legacy.pdf', mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,EEE' } });
+  m1 = (r.data.state.requests || []).find(x => x.id === 'm1') || {};
+  ok('예전 단일 receipt 만 보내도 동작', r.status === 200 && (m1.receipts || []).length === 1 && m1.receipt.name === 'legacy.pdf');
+
+  const eleven = [];
+  for (let i = 0; i < 11; i++) eleven.push({ name: 'x' + i + '.pdf', mime: 'application/pdf' });
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'm1', mode: 'replace', receipts: eleven });
+  ok('증빙 10개 초과는 거부(400)', r.status === 400, 'status=' + r.status);
+
+  r = await call('/api/submit', { studentId: 's1', pin: '1234', request: { id: 'm2', date: '2026-12-14', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비', item: '', amount: 32000, receipts: twoFile, receipt: twoFile[0] } });
+  m1 = (r.data.state.requests || []).find(x => x.id === 'm2') || {};
+  ok('신청 제출 시 다중 증빙 함께 저장 (품목 없이 증빙만)', r.status === 200 && (m1.receipts || []).length === 2 && m1.item === '', 'status=' + r.status);
+
+  r = await call('/api/state');
+  const m1view = (r.data.state.requests || []).find(x => x.id === 'm1') || {};
+  ok('상태 응답은 다중 증빙 원본을 빼고 보낸다(stored)', (m1view.receipts || []).every(rec => !rec.dataUrl && rec.stored === true), JSON.stringify((m1view.receipts || []).map(x => x.stored)));
+
+  // 16) CORS preflight
   const pre = await worker.fetch(new Request('https://x.workers.dev/api/state', { method: 'OPTIONS' }), env);
   ok('OPTIONS preflight 204 + CORS', pre.status === 204 && pre.headers.get('Access-Control-Allow-Origin') === '*');
 
-  // 16) 알 수 없는 경로
+  // 17) 알 수 없는 경로
   r = await call('/api/nope', {});
   ok('알 수 없는 경로 404', r.status === 404);
 

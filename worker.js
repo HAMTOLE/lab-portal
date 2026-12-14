@@ -18,6 +18,7 @@
 
 const STATE_KEY = 'portal-state';
 const DEFAULT_MAIL_TO = 'mynamebiya@gmail.com';
+const MAX_RECEIPTS = 10;   // 신청 1건당 증빙 파일 최대 개수
 
 function corsHeaders(env) {
   return {
@@ -43,7 +44,12 @@ async function loadState(env) {
 
 async function saveState(env, state) {
   state.updatedAt = new Date().toISOString();
-  await env.LAB_PORTAL_KV.put(STATE_KEY, JSON.stringify(state));
+  const body = JSON.stringify(state);
+  try {
+    await env.LAB_PORTAL_KV.put(STATE_KEY, body);
+  } catch (e) {
+    throw new Error('포털 상태를 저장하지 못했습니다 — KV 값 한도(25MB)를 넘었을 수 있습니다. 오래된 첨부를 정리하거나 파일을 줄여 다시 시도하세요.');
+  }
   return state;
 }
 
@@ -77,8 +83,47 @@ function stripBigReceipt(state) {
     if (r.receipt && r.receipt.dataUrl) {
       r.receipt = Object.assign({}, r.receipt, { dataUrl: null, stored: true });
     }
+    if (Array.isArray(r.receipts)) {
+      r.receipts = r.receipts.map(function (rec) {
+        if (!rec || !rec.dataUrl) return rec;
+        return Object.assign({}, rec, { dataUrl: null, stored: true });
+      });
+    }
   });
   return copy;
+}
+
+// 저장 데이터 호환 — 새 receipts 배열이 있으면 그것을, 없으면 예전 단일 receipt 를 쓴다.
+function receiptsOf(r) {
+  if (!r) return [];
+  if (Array.isArray(r.receipts) && r.receipts.length) return r.receipts.filter(function (x) { return !!x; });
+  return r.receipt ? [r.receipt] : [];
+}
+
+function incomingReceipts(body) {
+  const list = Array.isArray(body && body.receipts) ? body.receipts : [];
+  const clean = list.filter(function (x) { return x && x.name; });
+  if (clean.length) return clean;
+  if (body && body.receipt && body.receipt.name) return [body.receipt];
+  return [];
+}
+
+// 상태 저장 시 화면이 dataUrl 을 빼고 보낸 경우, 기존 상태의 원본을 이름 기준으로 되살린다.
+function restoreReceiptData(oldReq, newReq) {
+  if (!oldReq) return;
+  if (newReq.receipt && !newReq.receipt.dataUrl && oldReq.receipt && oldReq.receipt.dataUrl) {
+    newReq.receipt.dataUrl = oldReq.receipt.dataUrl;
+  }
+  if (Array.isArray(newReq.receipts)) {
+    const oldList = receiptsOf(oldReq);
+    newReq.receipts.forEach(function (rec, i) {
+      if (!rec || rec.dataUrl) return;
+      const same = oldList.filter(function (x) { return x && x.name === rec.name && x.dataUrl; })[0];
+      if (same) { rec.dataUrl = same.dataUrl; return; }
+      const byIdx = oldList[i];
+      if (byIdx && byIdx.dataUrl && (!byIdx.name || byIdx.name === rec.name)) rec.dataUrl = byIdx.dataUrl;
+    });
+  }
 }
 
 async function notifyGas(env, payload) {
@@ -106,6 +151,15 @@ async function notifyGas(env, payload) {
 
 export default {
   async fetch(request, env) {
+    try {
+      return await handleRequest(request, env);
+    } catch (e) {
+      return json({ ok: false, error: String(e && e.message ? e.message : e) }, 500, env);
+    }
+  }
+};
+
+async function handleRequest(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
@@ -129,10 +183,8 @@ export default {
       // 첨부 원본은 기존 상태에 있던 것을 유지 (상태 저장 시 dataUrl 을 지우는 경우 대비)
       if (state) {
         (body.state.requests || []).forEach(function (r) {
-          if (r.receipt && !r.receipt.dataUrl) {
-            const old = (state.requests || []).find(function (x) { return x.id === r.id; });
-            if (old && old.receipt && old.receipt.dataUrl) r.receipt.dataUrl = old.receipt.dataUrl;
-          }
+          const old = (state.requests || []).find(function (x) { return x.id === r.id; });
+          restoreReceiptData(old, r);
         });
       }
       const saved = await saveState(env, body.state);
@@ -172,6 +224,10 @@ export default {
         req.studentName = stu.name;
         req.status = '대기';
         if (req.type === 'travel') { req.amount = null; }  // 출장비는 금액 없이 접수
+        // 증빙은 배열(receipts) 우선 · 예전 단일 receipt 도 함께 채워 둔다
+        const list = receiptsOf(req);
+        if (list.length > MAX_RECEIPTS) return json({ ok: false, error: '증빙은 최대 ' + MAX_RECEIPTS + '개까지 첨부할 수 있습니다' }, 400, env);
+        if (list.length) { req.receipts = list; req.receipt = list[0]; }
         state.requests = state.requests || [];
         state.requests.unshift(req);
         const project = projectOf(state, req.projectId);
@@ -195,13 +251,24 @@ export default {
       if (r.status === '승인' || r.status === '반려') {
         return json({ ok: false, error: '정산이 완료되었거나 반려된 건은 증빙을 수정할 수 없습니다' }, 409, env);
       }
-      if (!body.receipt || !body.receipt.name) return json({ ok: false, error: 'receipt.name 이 필요합니다' }, 400, env);
-      const replaced = !!(r.receipt && (r.receipt.name || r.receipt.dataUrl));
-      r.receipt = Object.assign({ at: new Date().toISOString() }, body.receipt);
+      if (!incomingReceipts(body).length) return json({ ok: false, error: 'receipt.name 또는 receipts 배열이 필요합니다' }, 400, env);
+      const prevList = receiptsOf(r);
+      const replaced = prevList.length > 0;
+      const addMode = body.mode === 'add';
+      const incoming = incomingReceipts(body).map(function (rec) {
+        return Object.assign({ at: new Date().toISOString() }, rec);
+      });
+      const nextList = addMode ? prevList.concat(incoming) : incoming;
+      if (nextList.length > MAX_RECEIPTS) {
+        return json({ ok: false, error: '증빙은 최대 ' + MAX_RECEIPTS + '개까지 첨부할 수 있습니다' }, 400, env);
+      }
+      r.receipts = nextList;
+      r.receipt = nextList[0];
       const project = projectOf(state, r.projectId);
       const delivery = await notifyGas(env, {
         type: 'receipt',
         replaced: replaced,
+        mode: addMode ? 'add' : 'replace',
         request: r,
         student: { id: stu.id, name: stu.name, lab: stu.lab, labName: labOf(state, stu.lab).name },
         project: project,
@@ -209,7 +276,7 @@ export default {
         mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
       });
       await saveState(env, state);
-      return json({ ok: true, replaced: replaced, state: stripBigReceipt(state), delivery: delivery }, 200, env);
+      return json({ ok: true, replaced: replaced, count: nextList.length, state: stripBigReceipt(state), delivery: delivery }, 200, env);
     }
 
     if (path === '/api/admin/settle' && request.method === 'POST') {
@@ -264,5 +331,4 @@ export default {
     }
 
     return json({ ok: false, error: '알 수 없는 경로입니다: ' + path }, 404, env);
-  }
-};
+}

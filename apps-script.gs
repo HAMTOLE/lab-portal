@@ -83,6 +83,25 @@ function won_(n) {
   return Number(n).toLocaleString('ko-KR') + '원';
 }
 
+// 증빙은 여러 개(receipts 배열) 우선, 없으면 예전 단일 receipt
+function receiptsOf_(req) {
+  var out = [];
+  var list = (req && req.receipts && req.receipts.length) ? req.receipts : [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && list[i].name) out.push(list[i]);
+  }
+  if (!out.length && req && req.receipt && req.receipt.name) out.push(req.receipt);
+  return out;
+}
+
+function receiptNames_(req) {
+  var list = receiptsOf_(req);
+  if (!list.length) return '첨부 없음';
+  var names = [];
+  for (var i = 0; i < list.length; i++) names.push(list[i].name);
+  return names.length > 1 ? names.join(', ') + '  (' + names.length + '개)' : names[0];
+}
+
 function travelSpan_(r) {
   if (!r.startDate && !r.endDate) return '일정 미정';
   return (r.startDate || '') + ' ~ ' + (r.endDate || '');
@@ -97,7 +116,7 @@ function subjectFor_(type, req, stu, proj, replaced) {
       : '[연구비 증빙] ' + name + ' 증빙 후첨 — ' + project;
   }
   if (type === 'settled') return '[연구비 정산] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount) + ' 확정 — ' + project;
-  if (req.type === 'travel') return '[연구비 출장신청] ' + name + ' ' + (req.place || '') + ' (' + travelSpan_(req) + ')';
+  if (req.type === 'travel') return '[연구비 출장신청] ' + name + ' ' + (req.travelType ? '[' + req.travelType + '] ' : '') + (req.place || '') + ' (' + travelSpan_(req) + ')';
   return '[연구비 청구] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount);
 }
 
@@ -110,16 +129,19 @@ function bodyFor_(type, req, stu, proj, mailTo, replaced) {
   L.push('■ 신청자: ' + (stu.name || req.studentName || '-') + ' (' + (stu.labName || stu.lab || 'SMPL') + ')');
   L.push('■ 과제: ' + (proj.name || '-') + ' / ' + (proj.number || '-') + (proj.agency ? ' / ' + proj.agency : ''));
   if (req.type === 'travel') {
+    L.push('■ 출장 종류: ' + (req.travelType || '-'));
     L.push('■ 출장 기간: ' + travelSpan_(req));
     L.push('■ 출장 장소: ' + (req.place || '-'));
     L.push('■ 출장 목적: ' + (req.purpose || '-'));
+    if (req.note) L.push('■ 기타: ' + req.note);
     L.push('■ 금액: ' + (type === 'settled' ? won_(req.amount) : '정산 시 확정 (학생 입력 없음)'));
   } else {
+    L.push('■ 청구 종류: ' + (req.claimType || '-'));
     L.push('■ 세목: ' + (req.category || '-'));
-    L.push('■ 내용: ' + (req.item || '-'));
+    L.push('■ 내용: ' + (req.item || (req.claimType === '재료비' ? '재료비 (증빙 첨부)' : '-')));
     L.push('■ 금액: ' + won_(req.amount));
   }
-  L.push('■ 증빙: ' + (req.receipt && req.receipt.name ? req.receipt.name : '첨부 없음'));
+  L.push('■ 증빙: ' + receiptNames_(req));
   L.push('■ 접수일: ' + (req.date || ''));
   if (type === 'settled') L.push('■ 정산일: ' + (req.settledAt || ''));
   var portal = p_('PORTAL_URL', '');
@@ -135,17 +157,27 @@ function sendMail_(type, req, stu, proj, mailTo, replaced) {
   var body = bodyFor_(type, req, stu, proj, mailTo, replaced);
   var options = { name: '연구실 연구비 포털' };
 
-  var rec = req.receipt;
-  if (rec && rec.dataUrl) {
+  // 첨부는 여러 개를 한 번에 (Gmail 25MB 한도 고려해 합계 20MB 까지)
+  var list = receiptsOf_(req);
+  var blobs = [];
+  var skipped = 0;
+  var total = 0;
+  for (var i = 0; i < list.length; i++) {
+    var rec = list[i];
+    if (!rec || !rec.dataUrl) { skipped++; continue; }
     try {
       var parts = String(rec.dataUrl).split(',');
       var b64 = parts.length > 1 ? parts[1] : String(rec.dataUrl);
-      var blob = Utilities.newBlob(Utilities.base64Decode(b64), rec.mime || 'application/octet-stream', rec.name || 'evidence');
-      options.attachments = [blob];
+      var bytes = Utilities.base64Decode(b64);
+      if (total + bytes.length > 20 * 1024 * 1024) { skipped++; continue; }
+      total += bytes.length;
+      blobs.push(Utilities.newBlob(bytes, rec.mime || 'application/octet-stream', rec.name || ('evidence-' + (i + 1))));
     } catch (err) {
-      body += '\n\n(첨부 파일 변환 실패: ' + err + ')';
+      skipped++;
     }
   }
+  if (blobs.length) options.attachments = blobs;
+  if (skipped) body += '\n\n(증빙 ' + skipped + '개는 용량 또는 변환 문제로 메일에 첨부하지 못했습니다. 포털에서 확인하세요.)';
   GmailApp.sendEmail(mailTo, subject, body, options);
   return 'sent';
 }
@@ -167,7 +199,7 @@ function addNotionTodo_(type, req, stu, proj, replaced) {
   } else if (type === 'settled') {
     title = '[연구비] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount) + ' 정산 확정 — ' + project;
   } else if (req.type === 'travel') {
-    title = '[연구비] ' + name + ' 출장신청 확인 (금액 확정 필요) — ' + (req.place || '') + ' ' + travelSpan_(req);
+    title = '[연구비] ' + name + ' 출장신청 확인 (금액 확정 필요) — ' + (req.travelType ? req.travelType + ' · ' : '') + (req.place || '') + ' ' + travelSpan_(req);
   } else {
     title = '[연구비] ' + name + ' ' + (req.category || '') + ' 청구 승인 — ' + won_(req.amount) + ' / ' + project;
   }

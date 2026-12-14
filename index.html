@@ -85,6 +85,8 @@
   .field input,.field select{width:100%;border:1px solid var(--line);background:#fbfcfe;border-radius:9px;padding:11px 12px;font-size:14px;color:var(--ink);font-family:inherit}
   .field input:focus,.field select:focus{outline:none;border-color:#9dbcf3;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
   .field input#li-pin,.field input#ai-pin{letter-spacing:.35em}
+  .field textarea{width:100%;border:1px solid var(--line);background:#fbfcfe;border-radius:9px;padding:11px 12px;font-size:14px;color:var(--ink);font-family:inherit;resize:vertical;min-height:70px;line-height:1.5}
+  .field textarea:focus{outline:none;border-color:#9dbcf3;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
   .hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.6}
   .divider{display:flex;align-items:center;gap:10px;margin:18px 0;color:#a8b4c8;font-size:11.5px;font-weight:600}
   .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -151,6 +153,26 @@
   .filebox strong{color:var(--ink2);font-weight:700}
   .filebox .fname{color:var(--blue-dark);font-weight:700}
   .filebox .remove{color:var(--red);font-weight:700;cursor:pointer;font-size:11.5px;margin-left:auto}
+  .file-list{display:grid;gap:6px;margin-top:8px}
+  .file-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);background:#fbfcfe;border-radius:9px;padding:7px 10px;font-size:12px;min-width:0}
+  .file-item .fname{color:var(--blue-dark);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .file-item .size{color:var(--muted);font-size:11px;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .file-item .x{border:0;background:transparent;color:var(--red);font-weight:800;font-size:16px;line-height:1;cursor:pointer;padding:0 5px;border-radius:6px}
+  .file-item .x:hover{background:var(--red-soft)}
+  .type-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+  .type-btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 15px;font-size:12.5px;font-weight:750;color:var(--ink2);cursor:pointer;line-height:1.2}
+  .type-btn:hover{background:#f7f9fd}
+  .type-btn.active{background:#1d2f4d;border-color:#1d2f4d;color:#fff}
+  .guide-box{display:flex;align-items:flex-start;gap:8px;background:var(--blue-soft);border:1px solid #d3e0fb;color:#1e3a78;border-radius:10px;padding:10px 13px;font-size:12.5px;font-weight:700;line-height:1.5;word-break:keep-all}
+  .guide-box .ico{font-size:13px;line-height:1.4}
+  .guide-box.alert{background:var(--orange-soft);border-color:var(--orange-line);color:#8a4a06;font-weight:800}
+  .cat-fixed{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;border:1px solid var(--line);background:#f8fafd;border-radius:10px;padding:11px 14px}
+  .cat-fixed .cf-name{font-size:13px;font-weight:800;color:var(--ink)}
+  .cat-fixed .cf-name .k{font-size:11px;font-weight:700;color:var(--muted);margin-right:6px;letter-spacing:.02em}
+  .cat-fixed .cf-remain{font-size:13.5px;font-weight:800;color:var(--blue-dark);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .cat-fixed .cf-remain small{font-size:11px;font-weight:700;color:var(--muted);margin-right:4px}
+  .chk-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;font-weight:750;color:var(--ink2);cursor:pointer;margin-bottom:10px}
+  .chk-line input{margin:0}
 
   /* ---------- table ---------- */
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -291,7 +313,7 @@
 <div id="root"></div>
 <div id="toast" class="toast" hidden></div>
 <div id="modal" class="modal" hidden></div>
-<input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,image/*,application/pdf" hidden />
+<input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,image/*,application/pdf" multiple hidden />
 
 <script>
 /* =====================================================================
@@ -304,6 +326,11 @@ const SESSION_KEY = 'lab-portal-session-v3';
 const WORKER_KEY  = 'lab-portal-worker-url-v1';
 const PORTAL_ID   = 'lab-portal';
 
+/* 증빙 첨부 제한 — 여러 장을 한 번에 올릴 수 있다 */
+const MAX_FILES = 10;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;          // 파일 1개 4MB
+const MAX_TOTAL_BYTES = 12 * 1024 * 1024;         // 신청 1건 합계 12MB (KV 용량 보호)
+
 /* ------------------------- 기본(샘플) 데이터 ------------------------- */
 function defaultState(){
   return {
@@ -311,7 +338,7 @@ function defaultState(){
     updatedAt: new Date().toISOString(),
     config: {
       title: '연구실 연구비·증빙 통합 포털',
-      subtitle: '성균관대 신소재공학부 · SMPL & AEML',
+      subtitle: '성균관대 신소재공학부',
       regUrl: 'https://research.skku.edu/',
       adminPin: '0000',
       mailTo: 'mynamebiya@gmail.com'
@@ -396,14 +423,15 @@ let ui = {
   projectId: null,
   filter: '전체',
   draft: newDraft('travel'),
-  pendingFile: null,         // {requestId} 증빙 추가 대상
+  pendingFile: null,         // {requestId, mode:'add'|'replace'} 증빙 추가·교체 대상
   backendMsg: ''
 };
 let busy = false;
 
 function newDraft(type){
   const t = type || 'travel';
-  return { type:t, category:'', item:'', amount:'', place:'', purpose:'', startDate:'', endDate:'', file:null };
+  return { type:t, category:'', item:'', amount:'', place:'', purpose:'', startDate:'', endDate:'',
+           travelType:'', note:'', files:[] };
 }
 function readSession(){
   try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch(e){ return null; }
@@ -514,6 +542,52 @@ function studentOf(id){ return (S.students || []).find(s => s.id === id) || null
 function curStudent(){ return session && session.role === 'student' ? studentOf(session.studentId) : null; }
 function monthKey(d){ return (d||'').slice(0,7); }
 
+/* ---------------------- 청구 종류 · 출장 종류 ---------------------- */
+const CLAIM_TYPES = ['재료비', '분석료'];
+const TRAVEL_TYPES = ['시내출장', '국내출장', '학회 관련 출장'];
+const TRAVEL_DOCS = {
+  '시내출장': '필요 증빙: 출장 목적을 확인할 수 있는 서류, 출장지에서 사용한 영수증',
+  '국내출장': '필요 증빙: 출장 목적을 확인할 수 있는 서류, 왕복 교통비 영수증'
+};
+const sizeLabel = n => {
+  const v = Number(n) || 0;
+  return v >= 1048576 ? (v / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(v / 1024)) + 'KB';
+};
+/* 재료비·분석료는 학생이 세목을 고르지 않는다 — 과제의 고정 세목으로 자동 지정 */
+function fixedCategoryFor(p, type){
+  const stats = p ? projectStats(p) : [];
+  if(!stats.length) return null;
+  const want = type === '재료비' ? '연구재료비' : (type === '분석료' ? '연구활동비' : null);
+  if(!want) return stats[0];
+  return stats.find(b => b.category === want) || stats[0];   // 해당 세목이 없으면 첫 세목으로
+}
+function needDocsFor(p, type){
+  if(type === '재료비') return p && p.materialPhoto ? '필요 서류: 거래명세서 + 실물 사진' : '필요 서류: 거래명세서 1부';
+  if(type === '분석료') return '필요 서류: 시험분석의뢰서, 거래명세서, 시험성적서, 데이터';
+  return '';
+}
+/* 저장 데이터 호환 — 새 receipts 배열을 먼저 보고, 없으면 예전 단일 receipt */
+function receiptsOf(r){
+  if(!r) return [];
+  if(Array.isArray(r.receipts) && r.receipts.length) return r.receipts.filter(Boolean);
+  return r.receipt ? [r.receipt] : [];
+}
+function claimTypeOf(r){
+  if(!r || r.type === 'travel') return '';
+  if(CLAIM_TYPES.indexOf(r.claimType) >= 0) return r.claimType;
+  const c = String(r.category || '');
+  if(c.indexOf('재료') >= 0) return '재료비';
+  if(c.indexOf('활동') >= 0) return '분석료';
+  return '';
+}
+/* 헤더 부제 — 저장된 옛 상태에 남은 '· SMPL & AEML' 문구도 지우고 보여 준다 */
+function portalSubtitle(){
+  let t = String((S && S.config && S.config.subtitle) || '').trim();
+  t = t.replace(/\s*[·・|]\s*SMPL\s*&\s*AEML/gi, '').replace(/SMPL\s*&\s*AEML/gi, '').trim();
+  t = t.replace(/\s*[·・|]\s*$/, '').trim();
+  return t || '성균관대 신소재공학부';
+}
+
 /* 세목별 집계: 사용액 = 포털 이전 사용액 + 승인/확정 건 */
 function projectStats(p){
   const list = (p.budgets || []).map(b => {
@@ -545,7 +619,11 @@ function loadLocal(){
 }
 function saveLocal(){
   S.updatedAt = new Date().toISOString();
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch(e){ console.warn('저장 실패', e); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); }
+  catch(e){
+    console.warn('저장 실패', e);
+    if(mode !== 'worker') toast('이 브라우저 저장 공간이 부족해 첨부 원본을 담지 못했습니다. 증빙이 많을 때는 관리자에게 Worker 연결을 요청하세요', 'err');
+  }
 }
 async function api(path, body){
   if(!workerUrl) throw new Error('Worker URL이 설정되지 않았습니다');
@@ -629,7 +707,7 @@ function viewLogin(){
   +       (lab ? '<span class="lab-chip' + (String(lab.id).toUpperCase() === 'AEML' ? ' aeml' : '') + '">' + esc(lab.name) + ' 전용</span>' : '') + '</h1>'
   +     '<p' + (lab ? ' class="lab-line"' : '') + '>' + (lab
           ? esc(lab.name) + ' · ' + esc(lab.professor) + ' 전용 · 증빙 통합 관리'
-          : esc(S.config.subtitle) + ' · 증빙 통합 관리') + '</p>'
+          : esc(portalSubtitle()) + ' · 증빙 통합 관리') + '</p>'
   +   '</div>'
   +   '<div class="login-body">'
   +     '<form id="login-form" autocomplete="off">'
@@ -703,14 +781,12 @@ function viewStudent(stu){
 
     /* 청구 작성 */
     +   '<div class="card">'
-    +     '<div class="card-head"><div><h2 class="card-title">청구 / 출장 신청서 작성</h2>'
-    +       '<div class="card-sub">제출하면 ' + esc(S.config.mailTo) + ' 로 증빙이 전달되고, 은비 님의 오늘 할 일에 자동으로 추가됩니다.</div></div>'
+    +     '<div class="card-head"><div><h2 class="card-title">청구 / 출장 신청서 작성</h2></div>'
     +       (ui.draft.type === 'travel' ? '<span class="travel-note">출장비는 금액 입력 없음 · 다녀와서 정산</span>' : '') + '</div>'
     +     '<div class="req-pills">'
     +       reqPill('travel', '출장비 (신청)')
-    +       reqPill('재료비·구매', '재료비·구매')
+    +       reqPill('재료비', '재료비')
     +       reqPill('분석료', '분석료')
-    +       reqPill('회의비', '회의비')
     +     '</div>'
     +     claimForm(p, stats)
     +   '</div>'
@@ -730,15 +806,24 @@ function reqPill(type, label){
 function claimForm(p, stats){
   const d = ui.draft;
   const isTravel = d.type === 'travel';
-  const defaultCat = isTravel ? '연구활동비'
-    : (d.type === '재료비·구매' ? '연구재료비' : '연구활동비');
-  const cat = d.category || defaultCat;
-  const catOptions = stats.map(b => '<option value="' + esc(b.category) + '"' + (b.category === cat ? ' selected' : '') + '>' + esc(b.category) + ' (잔액 ' + won(b.remain) + '원)</option>').join('');
-  const file = d.file;
+  const isClaim = !isTravel;
+  const fixed = isClaim ? fixedCategoryFor(p, d.type) : null;
+  const files = d.files || [];
 
   let fields = '';
   if(isTravel){
+    const tt = d.travelType || '';
+    const guide = tt === '학회 관련 출장'
+      ? '<div class="guide-box alert"><span class="ico">!</span><span>학회 관련 출장은 신청 전 미리 따로 연락해 주세요.</span></div>'
+      : (TRAVEL_DOCS[tt]
+          ? '<div class="guide-box"><span class="ico">✓</span><span>' + esc(TRAVEL_DOCS[tt]) + '</span></div>'
+          : '<div class="small muted" style="margin-top:8px">출장 종류를 고르면 필요한 증빙을 안내합니다.</div>');
     fields = '<div class="form-grid">'
+      + '<div class="field full"><label>출장 종류</label>'
+      +   '<div class="type-row">' + TRAVEL_TYPES.map(t =>
+            '<button type="button" class="type-btn' + (tt === t ? ' active' : '') + '"'
+            + ' data-action="set-travel-type" data-type="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>'
+      +   guide + '</div>'
       + '<div class="field"><label>출장 기간 (시작일 ~ 종료일)</label>'
       +   '<div style="display:flex;align-items:center;gap:8px">'
       +     '<input type="date" data-draft="startDate" value="' + esc(d.startDate) + '" />'
@@ -749,37 +834,52 @@ function claimForm(p, stats){
       +   '<input type="text" data-draft="place" value="' + esc(d.place) + '" placeholder="예) 대전 KAIST 신소재공학과" /></div>'
       + '<div class="field full"><label>출장 목적</label>'
       +   '<input type="text" data-draft="purpose" value="' + esc(d.purpose) + '" placeholder="예) 공동연구 샘플 측정 및 장비 분석 협의" /></div>'
-      + '<div class="field full"><label>증빙 서류 <span class="muted" style="font-weight:600">(선택 — 증빙 없이 출장 전 신청 가능, 다녀와서 후첨 가능)</span></label>'
-      +   fileBox(file, '영수증·탑승권·공문(PDF/사진)') + '</div>'
+      + '<div class="field full"><label>기타 <span class="muted" style="font-weight:600">(선택 — 전달사항·메모)</span></label>'
+      +   '<textarea data-draft="note" placeholder="예) 숙박비는 지원 비용으로 처리, 택시비 별도">' + esc(d.note) + '</textarea></div>'
+      + '<div class="field full"><label>증빙 서류 <span class="muted" style="font-weight:600">(선택 — 여러 개 첨부 가능, 최대 ' + MAX_FILES + '개 · 증빙 없이 출장 전 신청 후 다녀와서 추가 가능)</span></label>'
+      +   fileBox(files, '영수증·탑승권·공문(PDF/사진)') + '</div>'
       + '</div>';
   } else {
+    const cat = fixed ? fixed.category : '';
+    const docs = needDocsFor(p, d.type);
+    const optionalItem = d.type === '재료비';
     fields = '<div class="form-grid">'
-      + '<div class="field"><label>세목</label><select data-draft="category">' + catOptions + '</select></div>'
+      + '<div class="field full"><label>' + esc(d.type) + ' 세목 · 남은 잔액</label>'
+      +   (fixed
+          ? '<div class="cat-fixed"><span class="cf-name"><span class="k">세목</span>' + esc(cat) + '</span>'
+            + '<span class="cf-remain"><small>남은 잔액</small>' + won(fixed.remain) + '원</span></div>'
+          : '<div class="guide-box alert"><span class="ico">!</span><span>이 과제에 등록된 세목이 없습니다. 관리자에게 문의하세요.</span></div>')
+      + '</div>'
+      + '<div class="field full"><div class="guide-box"><span class="ico">✓</span><span>' + esc(docs) + '</span></div></div>'
       + '<div class="field"><label>금액 (원)</label>'
       +   '<input type="number" min="0" step="1" inputmode="numeric" data-draft="amount" value="' + esc(d.amount) + '" placeholder="예) 320000" /></div>'
-      + '<div class="field full"><label>품목 / 내용</label>'
-      +   '<input type="text" data-draft="item" value="' + esc(d.item) + '" placeholder="예) 합성 다이아몬드 시편 제작" /></div>'
-      + '<div class="field full"><label>증빙 서류 첨부</label>' + fileBox(file, '영수증·거래명세서·견적서(PDF/사진)') + '</div>'
+      + '<div class="field"><label>품목 / 내용' + (optionalItem ? ' <span class="muted" style="font-weight:600">(선택 — 증빙만 있으면 비워도 됩니다)</span>' : '') + '</label>'
+      +   '<input type="text" data-draft="item" value="' + esc(d.item) + '" placeholder="예) ' + (d.type === '분석료' ? 'XRD 시험분석 의뢰' : '합성 다이아몬드 시편 제작') + '" /></div>'
+      + '<div class="field full"><label>증빙 서류 첨부 <span class="muted" style="font-weight:600">(' + (d.type === '분석료' ? '시험분석의뢰서·거래명세서·시험성적서·데이터' : '거래명세서' + (p && p.materialPhoto ? '·실물 사진' : '')) + ' · 최대 ' + MAX_FILES + '개)</span></label>'
+      +   fileBox(files, '영수증·거래명세서·견적서(PDF/사진)') + '</div>'
       + '</div>';
   }
 
   return '<form id="claim-form" autocomplete="off">' + fields
     + '<button class="btn btn-primary btn-block" type="submit" data-action="submit-request" style="margin-top:14px">'
-    +   '신청 제출하기 (지메일 · 노션 자동 전달)</button>'
+    +   '신청 제출하기</button>'
     + '<p class="hint">' + (isTravel
-        ? '출장비는 금액을 적지 않습니다. 다녀온 뒤 은비 님이 정산 금액을 확정합니다.'
-        : '증빙이 없으면 승인 전에 보완 요청이 있을 수 있습니다. 제출 뒤에도 정산 완료 전까지 [+증빙 추가]로 올릴 수 있습니다.') + '</p>'
+        ? '출장비는 금액을 적지 않습니다. 다녀온 뒤 정산 금액이 확정됩니다.'
+        : '증빙이 없으면 승인 전에 보완 요청이 있을 수 있습니다. 제출 뒤에도 정산 완료 전까지 증빙을 더 올리거나 바꿀 수 있습니다.') + '</p>'
     + '</form>';
 }
 
-function fileBox(file, placeholder){
-  if(file){
-    return '<div class="filebox"><strong>첨부됨</strong> <span class="fname">' + esc(file.name) + '</span>'
-      + '<span class="muted small">' + Math.round(file.size/1024) + 'KB</span>'
-      + '<span class="remove" data-action="clear-file">삭제</span></div>';
-  }
-  return '<div class="filebox" data-action="pick-file"><strong>파일 선택</strong> <span>또는 끌어다 놓기</span>'
-    + '<span class="muted" style="margin-left:auto">' + esc(placeholder) + '</span></div>';
+function fileBox(files, placeholder){
+  const list = (files || []).map((f, i) =>
+    '<div class="file-item"><span class="fname" title="' + esc(f.name) + '">' + esc(f.name) + '</span>'
+    + '<span class="size">' + sizeLabel(f.size) + '</span>'
+    + '<button type="button" class="x" data-action="clear-file" data-idx="' + i + '" title="이 파일 삭제" aria-label="' + esc(f.name) + ' 삭제">×</button></div>').join('');
+  return '<div class="filebox" data-action="pick-file"><strong>파일 선택</strong>'
+    + '<span class="muted">여러 개를 한 번에 선택할 수 있습니다</span>'
+    + '<span class="muted" style="margin-left:auto">' + ((files && files.length)
+        ? files.length + '개 · ' + sizeLabel((files || []).reduce((s, f) => s + (Number(f.size) || 0), 0))
+        : esc(placeholder)) + '</span></div>'
+    + (list ? '<div class="file-list">' + list + '</div>' : '');
 }
 
 function historyCard(){
@@ -824,10 +924,14 @@ function reqRow(r, viewer){
   const stu = studentOf(r.studentId);
   const pr = projectOf(r.projectId);
   const isTravel = r.type === 'travel';
+  const recs = receiptsOf(r);
   const amount = r.amount == null ? '<span class="pending">금액 미정</span>' : wonWon(r.amount);
+  const tt = isTravel ? String(r.travelType || '').trim() : '';
   const detail = isTravel
-    ? esc(r.place || '장소 미정') + '<span class="sub">' + esc(travelLabel(r)) + (r.purpose ? ' · ' + esc(r.purpose) : '') + '</span>'
-    : esc(r.item || r.category) + '<span class="sub">' + esc(pr ? pr.name : '') + '</span>';
+    ? esc(r.place || '장소 미정') + '<span class="sub">' + (tt ? esc(tt) + ' · ' : '') + esc(travelLabel(r))
+        + (r.purpose ? ' · ' + esc(r.purpose) : '') + (r.note ? ' · 기타: ' + esc(r.note) : '') + '</span>'
+    : esc(r.item || (claimTypeOf(r) === '재료비' ? '재료비 (증빙 첨부)' : r.category))
+        + '<span class="sub">' + esc(pr ? pr.name : '') + '</span>';
 
   let state = '';
   if(r.status === '대기') state += '<span class="tag tag-wait">' + (isTravel ? '출장 접수' : '접수 대기') + '</span>';
@@ -840,12 +944,16 @@ function reqRow(r, viewer){
   const isMine = !!(session && session.role === 'student' && session.studentId === r.studentId);
   const canEditReceipt = isMine && (r.status === '대기' || r.status === '확정');
 
-  if(r.receipt){
-    state += '<span class="tag tag-file" style="cursor:pointer" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙 첨부</span>';
-    if(canEditReceipt) state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" title="정산 완료 전까지 증빙 파일을 바꿀 수 있습니다">증빙 교체</button>';
+  if(recs.length){
+    state += '<span class="tag tag-file" style="cursor:pointer" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙'
+      + (recs.length > 1 ? ' ' + recs.length + '개' : ' 첨부') + '</span>';
+    if(canEditReceipt){
+      state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="add" title="증빙을 더 첨부합니다">+추가</button>'
+        + '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="replace" title="정산 완료 전까지 증빙 파일을 바꿀 수 있습니다">교체</button>';
+    }
   } else {
     state += '<span class="tag tag-missing">' + (isTravel ? (canEditReceipt ? '증빙 대기' : '증빙 없음') : '미첨부') + '</span>';
-    if(canEditReceipt) state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '">+증빙 추가</button>';
+    if(canEditReceipt) state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="add">+증빙 추가</button>';
   }
 
   const canOpenProject = viewer && (viewer.projects || []).indexOf(r.projectId) >= 0;
@@ -942,12 +1050,15 @@ function pendingCard(r){
   const stu = studentOf(r.studentId);
   const pr = projectOf(r.projectId);
   const isTravel = r.type === 'travel';
+  const recs = receiptsOf(r);
   const stats = pr ? projectStats(pr) : [];
+  const ct = claimTypeOf(r);
+  const tt = isTravel ? String(r.travelType || '').trim() : '';
   const catOpts = stats.map(b => '<option value="' + esc(b.category) + '"' + (b.category === (r.category || '연구활동비') ? ' selected' : '') + '>' + esc(b.category) + ' · 잔액 ' + won(b.remain) + '</option>').join('');
   const head = '<div class="req-top">'
-    + '<span class="badge-type' + (isTravel ? ' travel' : '') + '">' + (isTravel ? '출장비 신청' : (r.category === '연구재료비' ? '재료비 청구' : '청구')) + '</span>'
+    + '<span class="badge-type' + (isTravel ? ' travel' : '') + '">' + (isTravel ? '출장비 신청' : (ct === '재료비' ? '재료비 청구' : (ct === '분석료' ? '분석료 청구' : '청구'))) + '</span>'
     + '<span class="who">' + esc(stu ? stu.name : '알 수 없음') + '</span>'
-    + '<span class="title">' + esc(isTravel ? ((r.place || '') + ' (' + travelLabel(r) + ')') : (r.item || '')) + '</span>'
+    + '<span class="title">' + esc(isTravel ? ((tt ? tt + ' · ' : '') + (r.place || '') + ' (' + travelLabel(r) + ')') : (r.item || (ct === '재료비' ? '재료비 (증빙 첨부)' : ''))) + '</span>'
     + labBadge(pr ? pr.lab : (stu ? stu.lab : 'SMPL'))
     + '<span class="spacer"></span>'
     + (isTravel ? '' : '<span class="amount-strong">' + wonWon(r.amount) + '</span>')
@@ -956,9 +1067,13 @@ function pendingCard(r){
 
   const meta = '<div class="req-meta">'
     + '<div><span class="k">과제</span>' + esc(pr ? pr.name : '—') + '</div>'
+    + (isTravel ? '<div><span class="k">출장 종류</span>' + (tt ? esc(tt) : '미지정') + '</div>' : '')
     + '<div><span class="k">세목</span>' + esc(r.category || (isTravel ? '연구활동비 (정산 시 확인)' : '—')) + '</div>'
-    + '<div><span class="k">증빙</span>' + (r.receipt ? '첨부됨 (' + esc(r.receipt.name || '파일') + ')' : (isTravel ? '미첨부 — 다녀온 뒤 후첨 예정' : '미첨부')) + '</div>'
+    + '<div><span class="k">증빙</span>' + (recs.length
+        ? '첨부 ' + recs.length + '개 (' + esc(recs.map(x => x.name || '파일').join(', ')) + ')'
+        : (isTravel ? '미첨부 — 다녀온 뒤 추가 예정' : '미첨부')) + '</div>'
     + (isTravel ? '<div class="full"><span class="k">출장 목적</span>' + esc(r.purpose || '—') + '</div>' : '')
+    + (isTravel && r.note ? '<div class="full"><span class="k">기타</span>' + esc(r.note) + '</div>' : '')
     + '</div>';
 
   const controls = isTravel
@@ -1097,8 +1212,7 @@ function projEditor(p){
       + '<button class="btn btn-ghost danger btn-sm" data-action="del-budget" data-id="' + esc(p.id) + '" data-idx="' + i + '">삭제</button>'
       + '</div>';
   }).join('');
-
-  return '<div class="proj-card">'
+  return '<div class="proj-card" data-pcard="' + esc(p.id) + '">'
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
     +   '<span class="proname">' + esc(p.name) + '</span>' + labBadge(p.lab)
     +   '<span class="small muted">세목 ' + (p.budgets || []).length + '개</span>'
@@ -1116,6 +1230,11 @@ function projEditor(p){
     +     '<input type="date" data-pfield="start" value="' + esc(p.start) + '" /><span class="muted">~</span>'
     +     '<input type="date" data-pfield="end" value="' + esc(p.end) + '" /></div></div>'
     + '</div>'
+    + '<label class="chk-line" title="켜면 학생 재료비 화면의 필요 서류 안내가 ‘거래명세서 + 실물 사진’으로 바뀝니다">'
+    +   '<input type="checkbox" data-pfield="materialPhoto"' + (p.materialPhoto ? ' checked' : '') + ' />'
+    +   '<span>재료비 실물 사진 필수</span>'
+    +   '<span class="small muted" style="font-weight:600">— 이 과제 학생에게는 ‘거래명세서 + 실물 사진’으로 안내</span>'
+    + '</label>'
     + '<div class="budget-edit">'
     +   '<div class="budget-edit-row"><div class="hd">세목명</div><div class="hd">편성액</div><div class="hd">기존 사용액</div><div class="hd">현재 잔액</div><div></div></div>'
     +   rows
@@ -1149,7 +1268,7 @@ function topbar(role, actions){
     +   '<div class="brand-title">' + esc(S.config.title)
     +     '<span class="role-badge' + (isAdmin ? ' admin' : '') + '">' + role + '</span></div>'
     +   '<div class="brand-sub">' + (isAdmin ? '평소엔 [접수·정산 처리]만 보면 되고, 과제 추가할 때만 [과제·세목·학생 설정] 탭으로 이동'
-          : esc(S.config.subtitle) + ' · 증빙 통합 관리' + (portalLab() ? ' · ' + esc(labOf(portalLab()).name) + ' 전용 링크' : '')) + '</div>'
+          : esc(portalSubtitle()) + ' · 증빙 통합 관리' + (portalLab() ? ' · ' + esc(labOf(portalLab()).name) + ' 전용 링크' : '')) + '</div>'
     + '</div>'
     + '<div class="top-actions">' + actions + '</div>'
     + '</div></div></header>';
@@ -1181,16 +1300,25 @@ document.addEventListener('click', async (e) => {
     case 'select-project': ui.projectId = el.getAttribute('data-id'); ui.draft.category=''; render(); break;
     case 'set-type': {
       const t = el.getAttribute('data-type');
-      const keep = { file: ui.draft.file };
+      const keep = { files: (ui.draft.files || []).slice() };
       ui.draft = Object.assign(newDraft(t === 'travel' ? 'travel' : t), keep);
+      render(); break;
+    }
+    case 'set-travel-type': {
+      ui.draft.travelType = el.getAttribute('data-type') || '';
       render(); break;
     }
     case 'set-filter': ui.filter = el.getAttribute('data-filter'); render(); break;
     case 'pick-file': pickFile(null); break;
-    case 'clear-file': ui.draft.file = null; render(); break;
+    case 'clear-file': {
+      const idx = Number(el.getAttribute('data-idx'));
+      ui.draft.files = (ui.draft.files || []).filter((f, i) => i !== idx);
+      render(); break;
+    }
     case 'submit-request': e.preventDefault(); await submitRequest(); break;
-    case 'add-receipt': pickFile(el.getAttribute('data-id')); break;
+    case 'add-receipt': pickFile(el.getAttribute('data-id'), el.getAttribute('data-mode') || 'add'); break;
     case 'preview-receipt': previewReceipt(el.getAttribute('data-id')); break;
+    case 'preview-file': previewFile(el.getAttribute('data-id'), Number(el.getAttribute('data-idx'))); break;
     case 'admin-tab': ui.adminTab = el.getAttribute('data-tab'); render(); break;
     case 'admin-lab': ui.adminLab = el.getAttribute('data-lab') || ALL_LAB; render(); break;
     case 'copy-link': await copyLabLink(el.getAttribute('data-lab')); break;
@@ -1302,27 +1430,31 @@ function openAdminLogin(){
 }
 
 /* ------------------------------ 파일 처리 ------------------------------ */
-function pickFile(requestId){
-  ui.pendingFile = requestId ? { requestId } : null;
+function pickFile(requestId, mode){
+  ui.pendingFile = requestId ? { requestId, mode: mode === 'replace' ? 'replace' : 'add' } : null;
   const input = document.getElementById('file-input');
   input.value = '';
   input.click();
 }
 document.getElementById('file-input').addEventListener('change', async (e) => {
-  const file = e.target.files && e.target.files[0];
-  if(!file) return;
-  if(file.size > 4 * 1024 * 1024){
-    toast('파일이 4MB를 넘습니다. 사진은 축소해서 올려주세요', 'err');
-    return;
-  }
+  const files = Array.from(e.target.files || []);
+  if(!files.length) return;
   const target = ui.pendingFile;
   ui.pendingFile = null;
-  if(target && target.requestId){
-    await attachReceipt(target.requestId, file);
-  } else {
-    ui.draft.file = file;
-    render();
-  }
+  if(target && target.requestId){ await attachReceipt(target.requestId, files, target.mode); return; }
+
+  const kept = (ui.draft.files || []).slice();
+  let skipped = 0, total = kept.reduce((s, f) => s + (Number(f.size) || 0), 0);
+  files.forEach(f => {
+    if(kept.length >= MAX_FILES){ skipped++; return; }
+    if(f.size > MAX_FILE_BYTES){ skipped++; return; }
+    if(total + f.size > MAX_TOTAL_BYTES){ skipped++; return; }
+    kept.push(f); total += f.size;
+  });
+  ui.draft.files = kept;
+  render();
+  if(skipped) setTimeout(() => toast('최대 ' + MAX_FILES + '개 · 파일당 4MB · 합계 12MB까지 첨부할 수 있어 ' + skipped + '개를 제외했습니다', 'err'), 30);
+  else if(files.length > 1) setTimeout(() => toast(kept.length + '개 파일이 첨부되었습니다', 'ok'), 30);
 });
 
 function readAsDataUrl(file){
@@ -1334,6 +1466,14 @@ function readAsDataUrl(file){
   });
 }
 function base64Of(dataUrl){ const i = String(dataUrl).indexOf(','); return i >= 0 ? String(dataUrl).slice(i+1) : ''; }
+async function readFiles(files){
+  const out = [];
+  for(const f of (files || [])){
+    const dataUrl = await readAsDataUrl(f);
+    out.push({ name: f.name, mime: f.type || 'application/octet-stream', dataUrl, size: f.size, at: nowStr() });
+  }
+  return out;
+}
 
 /* ------------------------------ 학생 제출 ------------------------------ */
 async function submitRequest(){
@@ -1347,35 +1487,39 @@ async function submitRequest(){
 
   let req = {
     id: uid(), date: todayStr(), studentId: stu.id, studentName: stu.name,
-    projectId: p.id, type: isTravel ? 'travel' : 'claim', status: '대기',
-    receipt: null
+    projectId: p.id, type: isTravel ? 'travel' : 'claim',
+    claimType: isTravel ? '' : d.type,
+    status: '대기', receipt: null, receipts: []
   };
 
   if(isTravel){
+    if(!d.travelType || TRAVEL_TYPES.indexOf(d.travelType) < 0){ toast('출장 종류(시내·국내·학회)를 선택하세요', 'err'); return; }
     if(!d.startDate || !d.endDate){ toast('출장 기간(시작일·종료일)을 입력하세요', 'err'); return; }
     if(d.endDate < d.startDate){ toast('종료일이 시작일보다 빠릅니다', 'err'); return; }
     if(!(d.place || '').trim()){ toast('출장 장소를 입력하세요', 'err'); return; }
     if(!(d.purpose || '').trim()){ toast('출장 목적을 입력하세요', 'err'); return; }
     Object.assign(req, {
-      category: d.category || '연구활동비', place: d.place.trim(), purpose: d.purpose.trim(),
+      category: '연구활동비', travelType: d.travelType,
+      place: d.place.trim(), purpose: d.purpose.trim(),
+      note: (d.note || '').trim(),
       startDate: d.startDate, endDate: d.endDate, amount: null
     });
   } else {
     const amount = Number(String(d.amount).replace(/[^0-9]/g, ''));
     if(!amount){ toast('금액을 입력하세요', 'err'); return; }
-    if(!(d.item || '').trim()){ toast('품목/내용을 입력하세요', 'err'); return; }
-    Object.assign(req, {
-      category: d.category || (d.type === '재료비·구매' ? '연구재료비' : '연구활동비'),
-      item: d.item.trim(), amount
-    });
+    const fixed = fixedCategoryFor(p, d.type);
+    if(!fixed){ toast('이 과제에 등록된 세목이 없습니다. 관리자에게 문의하세요', 'err'); return; }
+    const item = (d.item || '').trim();
+    if(!item && !(d.files || []).length){
+      toast(d.type === '재료비' ? '품목을 적거나 증빙을 첨부하세요' : '품목/내용을 입력하세요', 'err'); return;
+    }
+    Object.assign(req, { category: fixed.category, item, amount });
   }
 
   busy = true;
   try {
-    if(d.file){
-      const dataUrl = await readAsDataUrl(d.file);
-      req.receipt = { name: d.file.name, mime: d.file.type || 'application/octet-stream', dataUrl, size: d.file.size };
-    }
+    const recs = await readFiles(d.files || []);
+    if(recs.length){ req.receipts = recs; req.receipt = recs[0]; }   // 기존 단일 receipt 칸도 함께 채워 예전 Worker와 진행 중 배포본에도 대응
 
     let delivery = null;
     if(mode === 'worker' && workerUrl){
@@ -1404,7 +1548,7 @@ async function submitRequest(){
   }
 }
 
-async function attachReceipt(id, file){
+async function attachReceipt(id, files, attachMode){
   const r = (S.requests || []).find(x => x.id === id);
   if(!r){ toast('신청 건을 찾을 수 없습니다', 'err'); return; }
   const mine = !!(session && session.role === 'student' && session.studentId === r.studentId);
@@ -1412,15 +1556,26 @@ async function attachReceipt(id, file){
     toast('본인 신청 건만, 정산 완료 전에만 증빙을 올릴 수 있습니다', 'err');
     return;
   }
-  const hadReceipt = !!(r.receipt && (r.receipt.name || r.receipt.dataUrl));
+  const list = Array.from(files || []).filter(f => {
+    if(!f) return false;
+    if(f.size > MAX_FILE_BYTES){ toast('"' + f.name + '" 이 4MB를 넘어 제외했습니다', 'err'); return false; }
+    return true;
+  });
+  if(!list.length) return;
+  const prev = receiptsOf(r);
+  const add = attachMode === 'add';
+  const nextCount = add ? prev.length + list.length : list.length;
+  if(nextCount > MAX_FILES){ toast('증빙은 최대 ' + MAX_FILES + '개까지 첨부할 수 있습니다', 'err'); return; }
+  const had = prev.length > 0;
   try {
-    const dataUrl = await readAsDataUrl(file);
-    const receipt = { name: file.name, mime: file.type || 'application/octet-stream', dataUrl, size: file.size, at: nowStr() };
+    const recs = await readFiles(list);
+    const local = add ? prev.concat(recs) : recs;
+    const payload = { receipts: recs, receipt: recs[0], mode: add ? 'add' : 'replace' };
 
     if(mode === 'worker' && workerUrl){
       try {
-        const res = await api('/api/receipt', { studentId: r.studentId, pin: session.pin, requestId: id, receipt });
-        if(res.state) S = res.state; else r.receipt = receipt;
+        const res = await api('/api/receipt', Object.assign({ studentId: r.studentId, pin: session.pin, requestId: id }, payload));
+        if(res.state) S = res.state; else { r.receipts = local; r.receipt = local[0]; }
       } catch(err){
         if(err.status === 400 || err.status === 401 || err.status === 403 || err.status === 409){
           // 서버가 거부한 건은 이 브라우저에도 저장하지 않는다
@@ -1428,45 +1583,60 @@ async function attachReceipt(id, file){
           toast(err.message || '증빙을 저장하지 못했습니다', 'err');
           return;
         }
-        r.receipt = receipt;
+        r.receipts = local; r.receipt = local[0];
         saveLocal(); render();
         toast('서버 전송 실패 — 이 브라우저에 저장했습니다 (' + err.message + ')', 'err');
         return;
       }
     } else {
-      r.receipt = receipt;
+      r.receipts = local; r.receipt = local[0];
     }
     saveLocal(); render();
-    toast(hadReceipt
-      ? '증빙을 교체했습니다 · 수정된 파일이 지메일로 전달됩니다'
-      : '증빙을 추가했습니다 · 지메일로 전달됩니다', 'ok');
+    const n = receiptsOf(r).length;
+    toast(had
+      ? (add ? '증빙 ' + list.length + '개를 더 첨부했습니다 (증빙 ' + n + '개)' : '증빙을 ' + n + '개로 교체했습니다')
+      : '증빙 ' + n + '개를 첨부했습니다', 'ok');
   } catch(err){ toast(err.message, 'err'); }
 }
 
 function previewReceipt(id){
   const r = (S.requests || []).find(x => x.id === id);
-  if(!r || !r.receipt){ toast('첨부된 증빙이 없습니다', 'err'); return; }
-  const rec = r.receipt;
-  if(!rec.dataUrl){
-    const delivered = !!(rec.stored || mode === 'worker');
-    openModal('<div class="modal-card"><h3>' + esc(rec.name || '증빙') + '</h3>'
-      + '<p>' + (delivered
-          ? '이 증빙은 ' + esc((S.config && S.config.mailTo) || '지메일') + ' 로 전달되어 보관 중입니다. 원본 파일은 지메일에서 확인하세요.'
-          : '샘플 데이터라 실제 파일은 없습니다. 실제 신청부터는 업로드한 영수증·PDF가 여기에 표시됩니다.') + '</p>'
-      + '<button class="btn btn-primary btn-block" data-action="close-modal">닫기</button></div>');
-    return;
-  }
+  const recs = receiptsOf(r);
+  if(!recs.length){ toast('첨부된 증빙이 없습니다', 'err'); return; }
+  const rows = recs.map((rec, i) => {
+    const open = !!rec.dataUrl;
+    return '<div class="file-item"><span class="fname" title="' + esc(rec.name || '증빙') + '">' + esc(rec.name || '증빙') + '</span>'
+      + (rec.size ? '<span class="size">' + sizeLabel(rec.size) + '</span>' : '')
+      + (open ? '<button type="button" class="mini" data-action="preview-file" data-id="' + esc(id) + '" data-idx="' + i + '">열기</button>' : '')
+      + '</div>';
+  }).join('');
+  const stored = recs.some(rec => !rec.dataUrl);
+  openModal('<div class="modal-card" style="max-width:540px"><h3>증빙 ' + recs.length + '개</h3>'
+    + '<p>' + (stored
+        ? '전달이 끝난 파일입니다. 원본은 연구실 메일로 보관 중이니 메일에서 확인하세요.'
+        : '파일 이름을 눌러 바로 확인할 수 있습니다.') + '</p>'
+    + '<div class="file-list" style="margin-bottom:14px">' + rows + '</div>'
+    + '<button class="btn btn-primary btn-block" data-action="close-modal">닫기</button></div>');
+}
+
+function previewFile(id, idx){
+  const r = (S.requests || []).find(x => x.id === id);
+  const rec = receiptsOf(r)[idx];
+  if(!rec || !rec.dataUrl){ toast('원본 파일은 메일에서 확인하세요', 'err'); return; }
   if((rec.mime || '').indexOf('image/') === 0){
     openModal('<div class="modal-card" style="max-width:640px"><h3>' + esc(rec.name || '증빙') + '</h3>'
       + '<p>' + esc(rec.at || '') + '</p><img src="' + rec.dataUrl + '" alt="증빙 미리보기" />'
       + '<div style="display:flex;gap:8px;margin-top:14px">'
       + '<a class="btn btn-primary" href="' + rec.dataUrl + '" download="' + esc(rec.name || 'receipt') + '">다운로드</a>'
       + '<button class="btn" data-action="close-modal">닫기</button></div></div>');
-  } else {
-    const w = window.open('', '_blank');
-    if(w){ w.document.write('<title>' + esc(rec.name || '증빙') + '</title><iframe src="' + rec.dataUrl + '" style="border:0;width:100%;height:100vh"></iframe>'); w.document.close(); }
-    else toast('팝업이 차단되었습니다. 다운로드로 확인하세요', 'err');
+    return;
   }
+  const w = window.open('', '_blank');
+  if(w){
+    w.document.write('<title>' + esc(rec.name || '증빙') + '</title><iframe src="' + rec.dataUrl + '" style="border:0;width:100%;height:100vh"></iframe>');
+    w.document.close();
+    closeModal();
+  } else toast('팝업이 차단되었습니다. 다운로드로 확인하세요', 'err');
 }
 
 /* ------------------------------ 관리자 처리 ------------------------------ */
@@ -1541,8 +1711,9 @@ async function deleteRequest(id){
 /* ------------------------------ 설정 처리 ------------------------------ */
 function readProjectForm(id){
   const p = projectOf(id); if(!p) return null;
-  document.querySelectorAll('.proj-grid[data-project="' + id + '"] [data-pfield]').forEach(inp => {
-    p[inp.getAttribute('data-pfield')] = inp.value;
+  document.querySelectorAll('[data-pcard="' + id + '"] [data-pfield]').forEach(inp => {
+    const f = inp.getAttribute('data-pfield');
+    p[f] = (inp.type === 'checkbox') ? !!inp.checked : inp.value;
   });
   document.querySelectorAll('.budget-edit-row[data-project="' + id + '"]').forEach(row => {
     const idx = Number(row.getAttribute('data-idx'));
