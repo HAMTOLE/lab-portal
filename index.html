@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#101d33" />
+<title>연구실 연구비·증빙 통합 포털</title>
+<style>
+  :root{
+    --ink:#101d33; --ink2:#334155; --muted:#6b7b93; --line:#e4e9f2; --line2:#eef2f8;
+    --bg:#f4f6fa; --card:#ffffff;
+    --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#eef3ff;
+    --orange:#e07b1a; --orange-soft:#fff5e8; --orange-line:#fbd9a5;
+    --green:#0e9f6e; --green-soft:#e8f8f1;
+    --purple:#7c3aed; --amber:#e9a300; --red:#dc2626; --red-soft:#fdeceb;
+    --r:14px; --shadow:0 1px 2px rgba(16,29,51,.04), 0 8px 24px rgba(16,29,51,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); font-size:14px; line-height:1.5;
+    -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%;
+  }
+  button{font-family:inherit}
+  .wrap{max-width:1260px;margin:0 auto;padding:0 22px}
+  h1,h2,h3,h4{margin:0}
+  a{color:var(--blue-dark)}
+
+  /* ---------- top bar ---------- */
+  .topbar{background:linear-gradient(180deg,#101d33 0%,#182a49 100%);color:#fff;border-bottom:1px solid #0b1526}
+  .topbar-inner{display:flex;align-items:center;gap:18px;padding:15px 0 16px;flex-wrap:wrap}
+  .brand{min-width:0;flex:1}
+  .brand-title{font-size:20px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .brand-title .role-badge{font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:3px 9px;border-radius:999px;background:#24395c;color:#a9c2e8;border:1px solid #33527f}
+  .brand-title .role-badge.admin{background:#3b2a12;color:#f3c17c;border-color:#6b4a1c}
+  .brand-sub{font-size:12.5px;color:#9fb3d1;margin-top:3px}
+  .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .user-chip{display:flex;align-items:center;gap:7px;background:#22344f;border:1px solid #34507a;color:#fff;border-radius:10px;padding:7px 11px;font-size:13px;font-weight:600}
+  .user-chip .lab{font-size:10.5px;color:#9fc0ea;background:#17263d;border-radius:6px;padding:1px 6px;font-weight:700}
+  .sync-dot{width:7px;height:7px;border-radius:50%;background:#64748b;display:inline-block;margin-right:5px}
+  .sync-dot.on{background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+  .sync-dot.off{background:#94a3b8}
+
+  /* ---------- buttons ---------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;border:1px solid var(--line);
+    background:#fff;color:var(--ink2);font-size:13px;font-weight:650;padding:9px 14px;cursor:pointer;white-space:nowrap;
+    transition:background .15s,border-color .15s,transform .05s;text-decoration:none}
+  .btn:hover{background:#f7f9fd;border-color:#d3dbea}
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn-primary:hover{background:var(--blue-dark);border-color:var(--blue-dark)}
+  .btn-warn{background:var(--orange);border-color:var(--orange);color:#fff}
+  .btn-warn:hover{background:#c96a12;border-color:#c96a12}
+  .btn-dark{background:#1d2f4d;border-color:#1d2f4d;color:#fff}
+  .btn-dark:hover{background:#16253d}
+  .btn-ghost{background:transparent;border-color:transparent;color:var(--muted);font-weight:600;padding:8px 10px}
+  .btn-ghost:hover{background:#eef2f8;border-color:transparent;color:var(--ink2)}
+  .btn-ghost.danger{color:var(--red)}
+  .btn-ghost.danger:hover{background:var(--red-soft)}
+  .btn-outline-blue{background:#fff;border-color:#c7d7f7;color:var(--blue-dark)}
+  .btn-outline-blue:hover{background:var(--blue-soft)}
+  .btn-sm{font-size:12px;padding:6px 10px;border-radius:8px}
+  .btn-block{width:100%;padding:13px 16px;font-size:14.5px;border-radius:11px}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .card-title{font-size:15px;font-weight:800;letter-spacing:-.01em}
+  .card-sub{font-size:12px;color:var(--muted);margin-top:2px;font-weight:500}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .right{text-align:right}
+
+  /* ---------- login ---------- */
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 18px}
+  .login-card{width:100%;max-width:430px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px rgba(16,29,51,.10);overflow:hidden}
+  .login-head{background:linear-gradient(180deg,#101d33,#1b2e4d);color:#fff;padding:26px 26px 22px}
+  .login-head h1{font-size:19px;font-weight:800;letter-spacing:-.02em}
+  .login-head p{margin:6px 0 0;font-size:12.5px;color:#a9bedb}
+  .login-body{padding:22px 26px 26px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin-bottom:6px}
+  .field input,.field select{width:100%;border:1px solid var(--line);background:#fbfcfe;border-radius:9px;padding:11px 12px;font-size:14px;color:var(--ink);font-family:inherit}
+  .field input:focus,.field select:focus{outline:none;border-color:#9dbcf3;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+  .field input[inputmode="numeric"]{letter-spacing:.35em}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.6}
+  .divider{display:flex;align-items:center;gap:10px;margin:18px 0;color:#a8b4c8;font-size:11.5px;font-weight:600}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  /* ---------- student ---------- */
+  .pill-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .pill{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;padding:8px 15px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .pill:hover{background:#f7f9fd}
+  .pill.active{background:#1d2f4d;border-color:#1d2f4d;color:#fff}
+  .pill .lab{font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;background:#eef2f8;color:#4a5b74}
+  .pill.active .lab{background:#33496e;color:#c8daf7}
+  .infobar{display:flex;flex-wrap:wrap;gap:8px 22px;background:#fafbfe;border:1px solid var(--line2);border-radius:11px;padding:12px 16px;font-size:12.5px;color:var(--ink2);margin:14px 0 0}
+  .infobar .k{color:var(--muted);font-weight:700;margin-right:6px;font-size:11.5px}
+  .infobar .lab-badge{margin-left:2px}
+
+  .lab-badge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.03em;padding:2px 7px;border-radius:6px;background:#eaf1ff;color:#1d4ed8;border:1px solid #d3e0fb}
+  .lab-badge.aeml{background:#f1ecff;color:#6d28d9;border-color:#e0d6fd}
+
+  .budget-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .budget-card{border:1px solid var(--line);border-radius:12px;padding:14px 15px 13px;background:#fff}
+  .budget-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .budget-name{font-size:12.5px;font-weight:750;color:var(--ink2);letter-spacing:-.01em}
+  .budget-remain{font-size:16px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+  .budget-remain small{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:2px}
+  .budget-meta{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);margin:9px 0 7px}
+  .budget-meta b{color:var(--ink2);font-weight:700}
+  .bar{height:7px;border-radius:99px;background:#eef1f7;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:99px;transition:width .35s}
+  .budget-foot{font-size:10.5px;color:#93a1b6;margin-top:6px}
+
+  /* ---------- claim form ---------- */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+  .form-grid .full{grid-column:1/-1}
+  .req-pills{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+  .req-pill{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:700;color:var(--ink2);cursor:pointer}
+  .req-pill:hover{background:#f7f9fd}
+  .req-pill.active{background:#1d2f4d;border-color:#1d2f4d;color:#fff}
+  .req-pill.active.travel{background:var(--orange);border-color:var(--orange)}
+  .travel-note{display:inline-flex;align-items:center;gap:6px;background:var(--orange-soft);border:1px solid var(--orange-line);color:#9a5308;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700}
+  .filebox{display:flex;align-items:center;gap:10px;border:1.5px dashed #cdd8e8;background:#fbfcfe;border-radius:10px;padding:12px 14px;cursor:pointer;font-size:12.5px;color:var(--muted)}
+  .filebox:hover{border-color:#a9bcd8;background:#f7faff}
+  .filebox strong{color:var(--ink2);font-weight:700}
+  .filebox .fname{color:var(--blue-dark);font-weight:700}
+  .filebox .remove{color:var(--red);font-weight:700;cursor:pointer;font-size:11.5px;margin-left:auto}
+
+  /* ---------- table ---------- */
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;color:var(--ink2);cursor:pointer}
+  .chip:hover{background:#f7f9fd}
+  .chip.active{background:var(--blue-soft);border-color:#c7d7f7;color:var(--blue-dark)}
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line2);border-radius:10px}
+  table.tbl{width:100%;min-width:760px;border-collapse:collapse;font-size:12px}
+  table.tbl thead th{background:#f7f9fd;color:#5a6b84;font-size:11px;font-weight:800;text-align:left;padding:8px 11px;border-bottom:1px solid var(--line2);white-space:nowrap;letter-spacing:.01em}
+  table.tbl tbody td{padding:8px 11px;border-bottom:1px solid #f1f4fa;vertical-align:middle;color:var(--ink2)}
+  table.tbl tbody tr:last-child td{border-bottom:0}
+  table.tbl tbody tr:hover{background:#fbfcff}
+  td.date{white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+  td.name{white-space:nowrap;font-weight:700;color:var(--ink)}
+  td.name .lab-badge{margin-left:5px;transform:translateY(-1px)}
+  td.cat{white-space:nowrap}
+  td.amt{white-space:nowrap;text-align:right;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
+  td.amt .pending{color:var(--orange);font-weight:700;font-size:11.5px}
+  td.detail{min-width:230px}
+  td.detail .sub{display:block;color:#8b9ab0;font-size:11px;margin-top:1px}
+  td.state{white-space:nowrap}
+  .tag{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;margin-right:4px;border:1px solid transparent}
+  .tag-ok{background:var(--green-soft);color:#07794f;border-color:#c5eddc}
+  .tag-wait{background:var(--orange-soft);color:#9a5308;border-color:var(--orange-line)}
+  .tag-no{background:var(--red-soft);color:#b91c1c;border-color:#f7cdc9}
+  .tag-file{background:#eef3ff;color:#1d4ed8;border-color:#d3e0fb}
+  .tag-missing{background:#f4f6fa;color:#7b879c;border-color:#e0e6ef}
+  .mini{border:1px solid #c7d7f7;background:#fff;color:var(--blue-dark);border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:800;cursor:pointer}
+  .mini:hover{background:var(--blue-soft)}
+  .empty{padding:26px 14px;text-align:center;color:var(--muted);font-size:12.5px}
+
+  /* ---------- admin ---------- */
+  .tabs{display:flex;gap:6px;background:#eaeef6;border-radius:11px;padding:4px;flex-wrap:wrap}
+  .tab{border:0;background:transparent;border-radius:8px;padding:9px 15px;font-size:13px;font-weight:750;color:#5a6b84;cursor:pointer}
+  .tab:hover{color:var(--ink)}
+  .tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,29,51,.10)}
+  .req-card{border:1px solid var(--line);border-radius:12px;padding:15px 16px;margin-bottom:12px;background:#fff}
+  .req-card.travel{border-color:var(--orange-line);background:linear-gradient(180deg,#fffdf9,#fffaf2)}
+  .req-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .req-top .who{font-weight:800;color:var(--ink);font-size:13.5px}
+  .req-top .title{color:var(--ink2);font-size:13px;font-weight:650}
+  .req-top .spacer{flex:1}
+  .req-top .when{font-size:11.5px;color:var(--muted)}
+  .badge-type{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:6px;background:#eef3ff;color:#1d4ed8;border:1px solid #d3e0fb}
+  .badge-type.travel{background:var(--orange-soft);color:#9a5308;border-color:var(--orange-line)}
+  .req-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 16px;font-size:12px;color:var(--ink2);margin:8px 0 12px}
+  .req-meta .k{color:var(--muted);font-weight:700;font-size:11px;display:block;margin-bottom:1px}
+  .req-meta .full{grid-column:1/-1}
+  .req-controls{display:flex;align-items:flex-end;gap:9px;flex-wrap:wrap;border-top:1px dashed #e7ecf5;padding-top:12px}
+  .req-controls .field{margin:0}
+  .req-controls .field label{font-size:11px;margin-bottom:4px}
+  .req-controls input,.req-controls select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;background:#fff;font-family:inherit;color:var(--ink)}
+  .req-controls input[type="number"]{width:130px;text-align:right;font-weight:700}
+  .req-controls select{min-width:130px;font-weight:650}
+  .req-controls .grow{flex:1}
+  .req-controls .btn-warn{padding:9px 16px}
+  .amount-strong{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+  .rows{display:grid;gap:8px}
+  .proname{font-weight:800;font-size:14px;color:var(--ink)}
+  .proj-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:#fff}
+  .proj-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}
+  .proj-grid .field{margin:0}
+  .proj-grid .span2{grid-column:span 2}
+  .budget-edit{margin-top:12px;border-top:1px dashed #e7ecf5;padding-top:11px}
+  .budget-edit-row{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:7px}
+  .budget-edit-row input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;font-family:inherit;background:#fbfcfe;width:100%}
+  .budget-edit-row .hd{font-size:11px;color:var(--muted);font-weight:700}
+  .stu-row{display:grid;grid-template-columns:110px 96px 84px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f2f5fa}
+  .stu-row:last-child{border-bottom:0}
+  .stu-row input,.stu-row select{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;font-family:inherit;background:#fbfcfe;width:100%}
+  .assign{display:flex;gap:5px;flex-wrap:wrap}
+  .assign label{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:650;color:var(--ink2);background:#f7f9fd;border:1px solid var(--line);border-radius:7px;padding:4px 8px;cursor:pointer}
+  .assign input{margin:0}
+  .assign label.on{background:var(--blue-soft);border-color:#c7d7f7;color:var(--blue-dark)}
+  .callout{background:#f8fafd;border:1px solid var(--line2);border-radius:11px;padding:14px 16px;font-size:12.5px;color:var(--ink2)}
+  .callout h4{font-size:12.5px;font-weight:800;margin-bottom:7px;color:var(--ink)}
+  .callout ul{margin:0;padding-left:17px}
+  .callout li{margin-bottom:4px}
+  .kv{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .status-ok{color:#07794f;font-weight:800;font-size:12px}
+  .status-off{color:var(--muted);font-weight:700;font-size:12px}
+  .warn-box{background:var(--red-soft);border:1px solid #f7cdc9;color:#9b1c1c;border-radius:9px;padding:10px 12px;font-size:12px;font-weight:650}
+
+  /* ---------- modal / toast ---------- */
+  .modal{position:fixed;inset:0;background:rgba(16,29,51,.42);display:flex;align-items:center;justify-content:center;padding:18px;z-index:60}
+  .modal-card{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(16,29,51,.28)}
+  .modal-card h3{font-size:16px;font-weight:800;margin-bottom:4px}
+  .modal-card p{margin:0 0 14px;font-size:12.5px;color:var(--muted)}
+  .modal-card img{max-width:100%;border-radius:10px;border:1px solid var(--line)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#16243d;color:#fff;border-radius:11px;padding:12px 18px;font-size:13px;font-weight:650;box-shadow:0 12px 30px rgba(16,29,51,.3);z-index:70;max-width:calc(100vw - 32px);text-align:center}
+  .toast.err{background:#8f1d1d}
+  .toast.ok{background:#0b6b4c}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:1080px){
+    .budget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .proj-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:760px){
+    body{font-size:13.5px}
+    .wrap{padding:0 14px}
+    .topbar-inner{padding:12px 0 13px;gap:10px}
+    .brand-title{font-size:17px}
+    .brand-sub{font-size:11.5px}
+    .top-actions{width:100%}
+    .top-actions .btn{padding:8px 11px;font-size:12.5px}
+    .user-chip{flex:1;justify-content:center}
+    .card{padding:15px 14px;border-radius:12px}
+    .budget-grid{grid-template-columns:1fr 1fr;gap:10px}
+    .budget-remain{font-size:14.5px}
+    .form-grid{grid-template-columns:1fr}
+    .req-meta{grid-template-columns:1fr}
+    .req-controls .field{flex:1 1 100%}
+    .req-controls input[type="number"],.req-controls select{width:100%}
+    .req-controls .btn-warn,.req-controls .btn{flex:1 1 100%}
+    .tabs{width:100%}
+    .tab{flex:1;text-align:center;padding:9px 8px;font-size:12.5px}
+    .proj-grid{grid-template-columns:1fr}
+    .budget-edit-row{grid-template-columns:1fr 1fr;gap:6px}
+    .stu-row{grid-template-columns:1fr 1fr;gap:6px}
+    .stu-row .assign{grid-column:1/-1}
+    .infobar{gap:6px 14px;padding:10px 12px}
+    .table-scroll{border-radius:9px}
+    table.tbl{min-width:700px}
+    .login-card{border-radius:15px}
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast" hidden></div>
+<div id="modal" class="modal" hidden></div>
+<input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,image/*,application/pdf" hidden />
+
+<script>
+/* =====================================================================
+   연구실 연구비·증빙 통합 포털
+   - 로컬(localStorage) 모드와 Cloudflare Worker 동기화 모드를 모두 지원
+   - Worker URL 은 관리자 > 과제·세목·학생 설정 > 백엔드 연결 에서 지정
+   ===================================================================== */
+const STORAGE_KEY = 'lab-portal-state-v3';
+const SESSION_KEY = 'lab-portal-session-v3';
+const WORKER_KEY  = 'lab-portal-worker-url-v1';
+const PORTAL_ID   = 'lab-portal';
+
+/* ------------------------- 기본(샘플) 데이터 ------------------------- */
+function defaultState(){
+  return {
+    version: 3,
+    updatedAt: new Date().toISOString(),
+    config: {
+      title: '연구실 연구비·증빙 통합 포털',
+      subtitle: '성균관대 신소재공학부 · SMPL & AEML',
+      regUrl: 'https://research.skku.edu/',
+      adminPin: '0000',
+      mailTo: 'mynamebiya@gmail.com'
+    },
+    labs: [
+      { id:'SMPL', name:'SMPL', professor:'원병묵 교수님' },
+      { id:'AEML', name:'AEML', professor:'이후정 교수님' }
+    ],
+    projects: [
+      { id:'p1', name:'가속기 인터랙션 (2026)', lab:'SMPL', agency:'한국연구재단', number:'NRF-2026-0142',
+        start:'2026-03-01', end:'2027-02-28', budgets:[
+          { category:'연구재료비', planned:18000000, prior:5928300 },
+          { category:'연구활동비', planned:12000000, prior:2933500 },
+          { category:'학생인건비', planned:20000000, prior:8800000 },
+          { category:'연구장비·기기비', planned:5000000, prior:0 }
+        ]},
+      { id:'p2', name:'연성물질 물성연구', lab:'SMPL', agency:'한국연구재단', number:'NRF-2025-0311',
+        start:'2025-09-01', end:'2026-08-31', budgets:[
+          { category:'연구재료비', planned:9000000, prior:1200000 },
+          { category:'연구활동비', planned:6000000, prior:800000 },
+          { category:'학생인건비', planned:14400000, prior:4200000 },
+          { category:'연구장비·기기비', planned:3000000, prior:0 }
+        ]},
+      { id:'p3', name:'차세대 전자소재 설계 (예시)', lab:'AEML', agency:'한국연구재단', number:'NRF-2026-0207',
+        start:'2026-03-01', end:'2029-02-28', budgets:[
+          { category:'연구재료비', planned:15000000, prior:0 },
+          { category:'연구활동비', planned:8000000, prior:0 },
+          { category:'학생인건비', planned:24000000, prior:0 },
+          { category:'연구장비·기기비', planned:6000000, prior:0 }
+        ]}
+    ],
+    students: [
+      { id:'s1', name:'김예슬', lab:'SMPL', pin:'1234', projects:['p1','p2'] },
+      { id:'s2', name:'곽완규', lab:'SMPL', pin:'1234', projects:['p1'] },
+      { id:'s3', name:'나승준', lab:'SMPL', pin:'1234', projects:['p1'] },
+      { id:'s4', name:'송하빈', lab:'SMPL', pin:'1234', projects:['p1','p2'] },
+      { id:'s5', name:'김민경', lab:'SMPL', pin:'1234', projects:['p2'] },
+      { id:'s6', name:'오건',   lab:'SMPL', pin:'1234', projects:['p1'] },
+      { id:'s7', name:'전도현', lab:'SMPL', pin:'1234', projects:['p2'] },
+      { id:'s8', name:'이해근', lab:'SMPL', pin:'1234', projects:['p1','p2'] }
+    ],
+    requests: [
+      { id:'r1', date:'2026-12-14', studentId:'s1', projectId:'p1', type:'travel', category:'연구활동비',
+        place:'대전 KAIST 신소재공학과', purpose:'공동연구 샘플 측정 및 장비 분석 협의',
+        startDate:'2026-12-16', endDate:'2026-12-18', amount:null, status:'대기', receipt:null },
+      { id:'r2', date:'2026-12-11', studentId:'s3', projectId:'p1', type:'claim', category:'연구재료비',
+        item:'합성 다이아몬드 시편 제작', amount:161700, status:'승인',
+        receipt:{ name:'영수증_161700.pdf', mime:'application/pdf', demo:true } },
+      { id:'r3', date:'2026-12-08', studentId:'s4', projectId:'p2', type:'claim', category:'연구재료비',
+        item:'분석용 시약 4종 (Sigma)', amount:485000, status:'승인',
+        receipt:{ name:'시약_견적서.pdf', mime:'application/pdf', demo:true } },
+      { id:'r4', date:'2026-12-05', studentId:'s1', projectId:'p1', type:'claim', category:'연구활동비',
+        item:'가속기 이용 워크숍 참가비', amount:124000, status:'승인',
+        receipt:{ name:'참가비_영수증.pdf', mime:'application/pdf', demo:true } },
+      { id:'r5', date:'2026-12-02', studentId:'s2', projectId:'p1', type:'claim', category:'학생인건비',
+        item:'11월 참여학생 인건비 지급', amount:2200000, status:'승인',
+        receipt:{ name:'인건비_지급내역.pdf', mime:'application/pdf', demo:true } },
+      { id:'r6', date:'2026-11-28', studentId:'s2', projectId:'p1', type:'claim', category:'연구재료비',
+        item:'실험용 고순도 가스 (제이씨가스)', amount:310000, status:'승인',
+        receipt:{ name:'가스_거래명세서.pdf', mime:'application/pdf', demo:true } },
+      { id:'r7', date:'2026-11-24', studentId:'s2', projectId:'p1', type:'travel', category:'연구활동비',
+        place:'서울 코엑스', purpose:'학회 참석 및 발표', startDate:'2026-11-22', endDate:'2026-11-23',
+        amount:142500, status:'승인', receipt:{ name:'출장정산_영수증.pdf', mime:'application/pdf', demo:true } }
+    ]
+  };
+}
+
+/* ------------------------------ 상태 ------------------------------ */
+let S = null;
+let workerUrl = (localStorage.getItem(WORKER_KEY) || '').trim();
+let mode = 'local';          // 'local' | 'worker'
+let session = readSession();
+let ui = {
+  screen: 'auto',            // 'auto' | 'login' | 'admin-login'
+  adminTab: 'intake',
+  projectId: null,
+  filter: '전체',
+  draft: newDraft('travel'),
+  pendingFile: null,         // {requestId} 증빙 추가 대상
+  backendMsg: ''
+};
+let busy = false;
+
+function newDraft(type){
+  const t = type || 'travel';
+  return { type:t, category:'', item:'', amount:'', place:'', purpose:'', startDate:'', endDate:'', file:null };
+}
+function readSession(){
+  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch(e){ return null; }
+}
+function writeSession(v){
+  session = v;
+  if(v) sessionStorage.setItem(SESSION_KEY, JSON.stringify(v));
+  else sessionStorage.removeItem(SESSION_KEY);
+}
+
+/* ------------------------------ 유틸 ------------------------------ */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString('ko-KR');
+const wonWon = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString('ko-KR') + '원';
+const uid = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function todayStr(){
+  const d = new Date(); const p = x => String(x).padStart(2,'0');
+  return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
+}
+function nowStr(){
+  const d = new Date(); const p = x => String(x).padStart(2,'0');
+  return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+const dot = s => s ? s.replace(/-/g, '.') : '—';
+const md = s => s ? s.slice(5).replace('-', '/') : '—';
+function daysBetween(a, b){
+  if(!a || !b){ return null; }
+  const t1 = new Date(a + 'T00:00:00').getTime(), t2 = new Date(b + 'T00:00:00').getTime();
+  if(isNaN(t1) || isNaN(t2)) return null;
+  return Math.round((t2 - t1) / 86400000) + 1;
+}
+function travelLabel(r){
+  if(!r.startDate && !r.endDate) return '일정 미정';
+  const n = daysBetween(r.startDate, r.endDate);
+  const span = (r.startDate && r.endDate) ? r.startDate + ' ~ ' + r.endDate : (r.startDate || r.endDate);
+  return span + (n && n > 0 ? ' (' + (n-1) + '박 ' + n + '일)' : '');
+}
+function labOf(id){ return (S.labs || []).find(l => l.id === id) || { id:id||'SMPL', name:id||'SMPL', professor:'' }; }
+function labBadge(id){
+  const l = labOf(id);
+  return '<span class="lab-badge' + (l.id === 'AEML' ? ' aeml' : '') + '">' + esc(l.name) + '</span>';
+}
+function projectOf(id){ return (S.projects || []).find(p => p.id === id) || null; }
+function studentOf(id){ return (S.students || []).find(s => s.id === id) || null; }
+function curStudent(){ return session && session.role === 'student' ? studentOf(session.studentId) : null; }
+function monthKey(d){ return (d||'').slice(0,7); }
+
+/* 세목별 집계: 사용액 = 포털 이전 사용액 + 승인/확정 건 */
+function projectStats(p){
+  const list = (p.budgets || []).map(b => {
+    const used = (Number(b.prior) || 0) + (S.requests || [])
+      .filter(r => r.projectId === p.id && r.category === b.category && (r.status === '승인' || r.status === '확정') && r.amount != null)
+      .reduce((sum, r) => sum + Number(r.amount), 0);
+    const planned = Number(b.planned) || 0;
+    const remain = planned - used;
+    return {
+      category: b.category, planned, prior: Number(b.prior) || 0, used, remain,
+      pct: planned > 0 ? Math.min(100, Math.round(used / planned * 100)) : 0
+    };
+  });
+  return list;
+}
+const CAT_COLORS = ['#2563eb','#12a06b','#7c3aed','#e0a020','#0e7490','#db2777','#4f46e5','#b45309'];
+function catColor(i){ return CAT_COLORS[i % CAT_COLORS.length]; }
+
+/* ---------------------------- 저장/동기화 ---------------------------- */
+function loadLocal(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && parsed.projects && parsed.students) return parsed;
+    }
+  } catch(e){ console.warn('localStorage 읽기 실패', e); }
+  return defaultState();
+}
+function saveLocal(){
+  S.updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch(e){ console.warn('저장 실패', e); }
+}
+async function api(path, body){
+  if(!workerUrl) throw new Error('Worker URL이 설정되지 않았습니다');
+  const res = await fetch(workerUrl.replace(/\/+$/, '') + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {})
+  });
+  let data = null;
+  try { data = await res.json(); } catch(e){ throw new Error('응답을 해석할 수 없습니다 (HTTP ' + res.status + ')'); }
+  if(!res.ok || data.ok === false) throw new Error((data && data.error) || ('HTTP ' + res.status));
+  return data;
+}
+
+/* ------------------------------ 알림 ------------------------------ */
+let toastTimer = null;
+function toast(msg, kind){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (kind ? ' ' + kind : '');
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3400);
+}
+function openModal(html){
+  const m = document.getElementById('modal');
+  m.innerHTML = html;
+  m.hidden = false;
+}
+function closeModal(){
+  const m = document.getElementById('modal');
+  m.hidden = true; m.innerHTML = '';
+}
+
+/* ============================== 렌더 ============================== */
+function render(){
+  const root = document.getElementById('root');
+  if(!S) S = loadLocal();
+  const stu = curStudent();
+  if(session && session.role === 'student' && !stu) writeSession(null);
+
+  if(session && session.role === 'admin') root.innerHTML = viewAdmin();
+  else if(stu) root.innerHTML = viewStudent(stu);
+      else root.innerHTML = viewLogin();
+  syncBadge();
+}
+
+function syncBadge(){
+  const el = document.getElementById('sync-badge');
+  if(!el) return;
+  if(mode === 'worker'){
+    el.innerHTML = '<span class="sync-dot on"></span>실시간 동기화';
+    el.title = 'Cloudflare Worker와 연결되어 있습니다';
+  } else {
+    el.innerHTML = '<span class="sync-dot off"></span>이 브라우저에 저장';
+    el.title = 'Worker를 연결하면 모든 기기에서 같은 데이터를 봅니다';
+  }
+}
+
+/* ----------------------------- 로그인 화면 ----------------------------- */
+function viewLogin(){
+  const names = S.students.map(s => {
+    const l = labOf(s.lab);
+    return '<option value="' + esc(s.id) + '">' + esc(s.name) + ' · ' + esc(l.name) + '</option>';
+  }).join('');
+  return ''
+  + '<div class="login-wrap"><div class="login-card">'
+  +   '<div class="login-head">'
+  +     '<h1>' + esc(S.config.title) + '</h1>'
+  +     '<p>' + esc(S.config.subtitle) + ' · 증빙 통합 관리</p>'
+  +   '</div>'
+  +   '<div class="login-body">'
+  +     '<form id="login-form" autocomplete="off">'
+  +       '<div class="field"><label for="li-name">이름</label>'
+  +         '<select id="li-name">' + (names || '<option value="">등록된 학생이 없습니다</option>') + '</select></div>'
+  +       '<div class="field"><label for="li-pin">PIN (숫자 4자리)</label>'
+  +         '<input id="li-pin" inputmode="numeric" maxlength="8" placeholder="••••" /></div>'
+  +       '<button class="btn btn-primary btn-block" type="submit" data-action="student-login">학생으로 시작하기</button>'
+  +     '</form>'
+  +     '<div class="divider">또는</div>'
+  +     '<button class="btn btn-block" data-action="goto-admin">관리자로 로그인</button>'
+  +     '<p class="hint">테스트용 PIN — 학생 <b>1234</b> · 관리자 <b>0000</b>. 관리자 화면에서 학생별 PIN과 관리자 PIN을 바꿀 수 있습니다.</p>'
+  +   '</div>'
+  + '</div></div>';
+}
+
+/* ----------------------------- 학생 화면 ----------------------------- */
+function viewStudent(stu){
+  const projects = stu.projects.map(id => projectOf(id)).filter(Boolean);
+  if(!projects.length){
+    return topbar('STUDENT', '<span class="user-chip">' + esc(stu.name) + '<span class="lab">' + esc(labOf(stu.lab).name) + '</span></span>' + topButtons(false))
+      + '<div class="wrap" style="padding-top:18px"><div class="card"><div class="empty">배정된 과제가 아직 없습니다. 관리자에게 과제 배정을 요청하세요.</div></div></div>';
+  }
+  if(!ui.projectId || !projects.some(p => p.id === ui.projectId)) ui.projectId = projects[0].id;
+  const p = projects.find(x => x.id === ui.projectId) || projects[0];
+  const stats = projectStats(p);
+  const totalPlanned = stats.reduce((s, b) => s + b.planned, 0);
+  const totalUsed = stats.reduce((s, b) => s + b.used, 0);
+
+  return topbar('STUDENT',
+      '<span class="user-chip">' + esc(stu.name) + '<span class="lab">' + esc(labOf(stu.lab).name) + '</span></span>' + topButtons(true))
+    + '<div class="wrap" style="padding-top:18px">'
+    +   '<div class="pill-row" style="margin-bottom:12px">'
+    +     projects.map(pr =>
+            '<button class="pill' + (pr.id === p.id ? ' active' : '') + '" data-action="select-project" data-id="' + esc(pr.id) + '">'
+            + esc(pr.name) + '<span class="lab">' + esc(labOf(pr.lab).name) + '</span></button>').join('')
+    +   '</div>'
+    +   '<div class="infobar">'
+    +     '<span>' + labBadge(p.lab) + '</span>'
+    +     '<span><span class="k">지원기관</span>' + esc(p.agency) + '</span>'
+    +     '<span><span class="k">과제번호</span>' + esc(p.number) + '</span>'
+    +     '<span><span class="k">사업기간</span>' + dot(p.start) + ' ~ ' + dot(p.end) + '</span>'
+    +     '<span style="margin-left:auto"><span class="k">과제 잔액</span><b>' + won(totalPlanned - totalUsed) + '원</b></span>'
+    +   '</div>'
+
+    /* 세목별 현황 */
+    +   '<div class="card" style="margin-top:14px">'
+    +     '<div class="card-head"><div><h2 class="card-title">세목별 연구비 현황 (남은 금액)</h2>'
+    +       '<div class="card-sub">편성액에서 사용액을 뺀 잔액입니다 · 단위: 원</div></div>'
+    +       '<span class="small muted">사용 ' + won(totalUsed) + ' / 편성 ' + won(totalPlanned) + '</span></div>'
+    +     '<div class="budget-grid">'
+    +       (stats.length ? stats.map((b, i) => {
+              const c = catColor(i);
+              const over = b.remain < 0;
+              return '<div class="budget-card">'
+                + '<div class="budget-top">'
+                +   '<div class="budget-name">' + esc(b.category) + '</div>'
+                +   '<div class="budget-remain" style="color:' + (over ? 'var(--red)' : c) + '">' + won(b.remain) + '<small>원</small></div>'
+                + '</div>'
+                + '<div class="budget-meta"><span>편성 <b>' + won(b.planned) + '</b></span><span>사용 <b>' + won(b.used) + '</b></span></div>'
+                + '<div class="bar"><i style="width:' + b.pct + '%;background:' + c + '"></i></div>'
+                + '<div class="budget-foot">집행률 ' + b.pct + '%' + (b.prior ? ' · 이전 사용 ' + won(b.prior) : '') + '</div>'
+                + '</div>';
+            }).join('') : '<div class="empty">등록된 세목이 없습니다.</div>')
+    +     '</div>'
+    +   '</div>'
+
+    /* 청구 작성 */
+    +   '<div class="card">'
+    +     '<div class="card-head"><div><h2 class="card-title">청구 / 출장 신청서 작성</h2>'
+    +       '<div class="card-sub">제출하면 ' + esc(S.config.mailTo) + ' 로 증빙이 전달되고, 은비 님의 오늘 할 일에 자동으로 추가됩니다.</div></div>'
+    +       (ui.draft.type === 'travel' ? '<span class="travel-note">출장비는 금액 입력 없음 · 다녀와서 정산</span>' : '') + '</div>'
+    +     '<div class="req-pills">'
+    +       reqPill('travel', '출장비 (신청)')
+    +       + reqPill('재료비·구매', '재료비·구매')
+    +       + reqPill('분석료', '분석료')
+    +       + reqPill('회의비', '회의비')
+    +     '</div>'
+    +     claimForm(p, stats)
+    +   '</div>'
+
+    /* 전체 내역 */
+    +   historyCard(stu)
+    + '</div>';
+}
+
+function reqPill(type, label){
+  const active = (ui.draft.type === type) || (ui.draft.type === 'travel' && type === 'travel');
+  const isTravel = type === 'travel';
+  return '<button class="req-pill' + (ui.draft.type === type ? ' active' : '') + (isTravel && ui.draft.type === type ? ' travel' : '') + '"'
+    + ' data-action="set-type" data-type="' + esc(type) + '">' + esc(label) + '</button>';
+}
+
+function claimForm(p, stats){
+  const d = ui.draft;
+  const isTravel = d.type === 'travel';
+  const defaultCat = isTravel ? '연구활동비'
+    : (d.type === '재료비·구매' ? '연구재료비' : '연구활동비');
+  const cat = d.category || defaultCat;
+  const catOptions = stats.map(b => '<option value="' + esc(b.category) + '"' + (b.category === cat ? ' selected' : '') + '>' + esc(b.category) + ' (잔액 ' + won(b.remain) + '원)</option>').join('');
+  const file = d.file;
+
+  let fields = '';
+  if(isTravel){
+    fields = '<div class="form-grid">'
+      + '<div class="field"><label>출장 기간 (시작일 ~ 종료일)</label>'
+      +   '<div style="display:flex;align-items:center;gap:8px">'
+      +     '<input type="date" data-draft="startDate" value="' + esc(d.startDate) + '" />'
+      +     '<span class="muted">~</span>'
+      +     '<input type="date" data-draft="endDate" value="' + esc(d.endDate) + '" />'
+      +   '</div></div>'
+      + '<div class="field"><label>출장 장소</label>'
+      +   '<input type="text" data-draft="place" value="' + esc(d.place) + '" placeholder="예) 대전 KAIST 신소재공학과" /></div>'
+      + '<div class="field full"><label>출장 목적</label>'
+      +   '<input type="text" data-draft="purpose" value="' + esc(d.purpose) + '" placeholder="예) 공동연구 샘플 측정 및 장비 분석 협의" /></div>'
+      + '<div class="field full"><label>증빙 서류 <span class="muted" style="font-weight:600">(선택 — 증빙 없이 출장 전 신청 가능, 다녀와서 후첨 가능)</span></label>'
+      +   fileBox(file, '영수증·탑승권·공문(PDF/사진)') + '</div>'
+      + '</div>';
+  } else {
+    fields = '<div class="form-grid">'
+      + '<div class="field"><label>세목</label><select data-draft="category">' + catOptions + '</select></div>'
+      + '<div class="field"><label>금액 (원)</label>'
+      +   '<input type="number" min="0" step="1" inputmode="numeric" data-draft="amount" value="' + esc(d.amount) + '" placeholder="예) 320000" /></div>'
+      + '<div class="field full"><label>품목 / 내용</label>'
+      +   '<input type="text" data-draft="item" value="' + esc(d.item) + '" placeholder="예) 합성 다이아몬드 시편 제작" /></div>'
+      + '<div class="field full"><label>증빙 서류 첨부</label>' + fileBox(file, '영수증·거래명세서·견적서(PDF/사진)') + '</div>'
+      + '</div>';
+  }
+
+  return '<form id="claim-form" autocomplete="off">' + fields
+    + '<button class="btn btn-primary btn-block" type="submit" data-action="submit-request" style="margin-top:14px">'
+    +   '신청 제출하기 (지메일 · 노션 자동 전달)</button>'
+    + '<p class="hint">' + (isTravel
+        ? '출장비는 금액을 적지 않습니다. 다녀온 뒤 은비 님이 정산 금액을 확정합니다.'
+        : '증빙이 없으면 승인 전에 보완 요청이 있을 수 있습니다.') + '</p>'
+    + '</form>';
+}
+
+function fileBox(file, placeholder){
+  if(file){
+    return '<div class="filebox"><strong>첨부됨</strong> <span class="fname">' + esc(file.name) + '</span>'
+      + '<span class="muted small">' + Math.round(file.size/1024) + 'KB</span>'
+      + '<span class="remove" data-action="clear-file">삭제</span></div>';
+  }
+  return '<div class="filebox" data-action="pick-file"><strong>파일 선택</strong> <span>또는 끌어다 놓기</span>'
+    + '<span class="muted" style="margin-left:auto">' + esc(placeholder) + '</span></div>';
+}
+
+function historyCard(){
+  const all = (S.requests || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const cats = [];
+  all.forEach(r => { if(r.category && cats.indexOf(r.category) < 0) cats.push(r.category); });
+  const chips = ['전체'].concat(cats).concat(['출장비']);
+  const filtered = all.filter(r => {
+    if(ui.filter === '전체') return true;
+    if(ui.filter === '출장비') return r.type === 'travel';
+    return r.category === ui.filter;
+  });
+  const mine = curStudent();
+  const visible = filtered.filter(r => {
+    // 학생은 자기 과제(+배정 과제) 내역 전체를 봄 (신청자 컬럼으로 구분)
+    if(session && session.role === 'student' && mine){
+      return (mine.projects || []).indexOf(r.projectId) >= 0;
+    }
+    return true;
+  });
+
+  return '<div class="card">'
+    + '<div class="card-head"><div><h2 class="card-title">연구비 사용한 전체 내역</h2>'
+    + '<div class="card-sub">전체 ' + visible.length + '건 · 신청자·세목 표시' + (mode === 'worker' ? ' · 실시간 공유' : '') + '</div></div>'
+    + '<div class="small muted">세목별 필터</div></div>'
+    + '<div class="chips">' + chips.map(c =>
+        '<button class="chip' + (ui.filter === c ? ' active' : '') + '" data-action="set-filter" data-filter="' + esc(c) + '">' + esc(c) + '</button>').join('')
+    + '</div>'
+    + '<div class="table-scroll"><table class="tbl"><thead><tr>'
+    +   '<th style="width:56px">날짜</th><th style="width:132px">신청자</th><th style="width:96px">세목</th>'
+    +   '<th>내용 / 출장정보</th><th style="width:104px;text-align:right">금액</th><th style="width:190px">증빙 · 상태</th>'
+    + '</tr></thead><tbody>'
+    + (visible.length ? visible.map(r => reqRow(r, mine)).join('') : '<tr><td colspan="6"><div class="empty">내역이 없습니다.</div></td></tr>')
+    + '</tbody></table></div></div>';
+}
+
+function reqRow(r, viewer){
+  const stu = studentOf(r.studentId);
+  const pr = projectOf(r.projectId);
+  const isTravel = r.type === 'travel';
+  const amount = r.amount == null ? '<span class="pending">금액 미정</span>' : wonWon(r.amount);
+  const detail = isTravel
+    ? esc(r.place || '장소 미정') + '<span class="sub">' + esc(travelLabel(r)) + (r.purpose ? ' · ' + esc(r.purpose) : '') + '</span>'
+    : esc(r.item || r.category) + '<span class="sub">' + esc(pr ? pr.name : '') + '</span>';
+
+  let state = '';
+  if(r.status === '대기') state += '<span class="tag tag-wait">' + (isTravel ? '출장 접수' : '접수 대기') + '</span>';
+  else if(r.status === '확정') state += '<span class="tag tag-ok">금액 확정</span>';
+  else if(r.status === '승인') state += '<span class="tag tag-ok">정산 완료</span>';
+  else if(r.status === '반려') state += '<span class="tag tag-no">반려</span>';
+
+  if(r.receipt){
+    state += '<span class="tag tag-file" style="cursor:pointer" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙 첨부</span>';
+  } else if(isTravel){
+    const canAdd = (r.status === '대기' || r.status === '확정');
+    state += canAdd
+      ? '<span class="tag tag-missing">증빙 대기</span><button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '">+증빙 추가</button>'
+      : '<span class="tag tag-missing">증빙 없음</span>';
+  } else {
+    state += '<span class="tag tag-missing">미첨부</span>';
+  }
+
+  const canOpenProject = viewer && (viewer.projects || []).indexOf(r.projectId) >= 0;
+  return '<tr>'
+    + '<td class="date">' + esc(md(r.date)) + '</td>'
+    + '<td class="name">' + esc(stu ? stu.name : '—') + labBadge(pr ? pr.lab : (stu ? stu.lab : 'SMPL')) + '</td>'
+    + '<td class="cat">' + esc(r.category || (isTravel ? '연구활동비' : '—')) + '</td>'
+    + '<td class="detail">' + detail + '</td>'
+    + '<td class="amt">' + amount + '</td>'
+    + '<td class="state">' + state + '</td>'
+    + '</tr>';
+}
+
+/* ----------------------------- 관리자 화면 ----------------------------- */
+function viewAdmin(){
+  const pending = (S.requests || []).filter(r => r.status === '대기');
+  const doneThisMonth = (S.requests || []).filter(r => (r.status === '승인' || r.status === '확정') && monthKey(r.settledAt || r.date) === monthKey(todayStr()));
+  return topbar('ADMIN',
+      '<span class="user-chip">조은비<span class="lab">관리자</span></span>'
+      + '<button class="btn" data-action="open-reg">연구비 규정 바로가기 ↗</button>'
+      + '<button class="btn" data-action="logout">로그아웃</button>')
+    + '<div class="wrap" style="padding-top:16px">'
+    +   '<div class="card" style="padding:14px 16px">'
+    +     '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">'
+    +       '<div class="tabs">'
+    +         '<button class="tab' + (ui.adminTab === 'intake' ? ' active' : '') + '" data-action="admin-tab" data-tab="intake">접수 · 정산 처리 <span class="muted">(기본)</span></button>'
+    +         '<button class="tab' + (ui.adminTab === 'settings' ? ' active' : '') + '" data-action="admin-tab" data-tab="settings">과제 · 세목 · 학생 설정</button>'
+    +       '</div>'
+    +       '<div class="small muted">' + '<span id="sync-badge"></span>' + '</div>'
+    +     '</div>'
+    +   '</div>'
+    +   (ui.adminTab === 'intake' ? adminIntake(pending, doneThisMonth) : adminSettings())
+    + '</div>';
+}
+
+function adminIntake(pending, doneThisMonth){
+  const cards = pending.length
+    ? pending.map(pendingCard).join('')
+    : '<div class="card"><div class="empty">🎉 미처리 신청이 없습니다. 새 신청이 들어오면 여기에 표시됩니다.</div></div>';
+
+  const settled = (S.requests || [])
+    .filter(r => r.status === '승인' || r.status === '확정')
+    .sort((a, b) => (b.settledAt || b.date || '').localeCompare(a.settledAt || a.date || ''))
+    .slice(0, 5);
+
+  return '<div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
+    + '<h2 class="card-title" style="margin:0">미처리 신청 · 청구 목록</h2>'
+    + '<span class="tag tag-wait">' + pending.length + '건 대기중</span>'
+    + '<span class="small muted" style="margin-left:auto">이번 달 정산 ' + doneThisMonth.length + '건 · ' + wonWon(doneThisMonth.reduce((s, r) => s + (Number(r.amount) || 0), 0)) + '</span>'
+    + '</div>'
+    + cards
+    + '<div class="card"><div class="card-head"><div><h2 class="card-title">최근 정산 완료</h2>'
+    +   '<div class="card-sub">최근 5건 · 클릭하면 해당 과제의 세목 잔액에 반영된 금액입니다</div></div></div>'
+    +   '<div class="table-scroll"><table class="tbl"><thead><tr><th>처리일</th><th>신청자</th><th>과제</th><th>세목</th><th>내용</th><th style="text-align:right">금액</th></tr></thead><tbody>'
+    +   (settled.length ? settled.map(r => {
+          const st = studentOf(r.studentId); const pr = projectOf(r.projectId);
+          return '<tr><td class="date">' + esc(md((r.settledAt || r.date || '').slice(0,10))) + '</td>'
+            + '<td class="name">' + esc(st ? st.name : '—') + '</td>'
+            + '<td>' + esc(pr ? pr.name : '—') + ' ' + labBadge(pr ? pr.lab : 'SMPL') + '</td>'
+            + '<td>' + esc(r.category || '—') + '</td>'
+            + '<td class="detail">' + esc(r.type === 'travel' ? (r.place || '') : (r.item || '')) + '</td>'
+            + '<td class="amt">' + wonWon(r.amount) + '</td></tr>';
+        }).join('') : '<tr><td colspan="6"><div class="empty">아직 정산 내역이 없습니다.</div></td></tr>')
+    +   '</tbody></table></div></div>';
+}
+
+function pendingCard(r){
+  const stu = studentOf(r.studentId);
+  const pr = projectOf(r.projectId);
+  const isTravel = r.type === 'travel';
+  const stats = pr ? projectStats(pr) : [];
+  const catOpts = stats.map(b => '<option value="' + esc(b.category) + '"' + (b.category === (r.category || '연구활동비') ? ' selected' : '') + '>' + esc(b.category) + ' · 잔액 ' + won(b.remain) + '</option>').join('');
+  const head = '<div class="req-top">'
+    + '<span class="badge-type' + (isTravel ? ' travel' : '') + '">' + (isTravel ? '출장비 신청' : (r.category === '연구재료비' ? '재료비 청구' : '청구')) + '</span>'
+    + '<span class="who">' + esc(stu ? stu.name : '알 수 없음') + '</span>'
+    + '<span class="title">' + esc(isTravel ? ((r.place || '') + ' (' + travelLabel(r) + ')') : (r.item || '')) + '</span>'
+    + labBadge(pr ? pr.lab : (stu ? stu.lab : 'SMPL'))
+    + '<span class="spacer"></span>'
+    + (isTravel ? '' : '<span class="amount-strong">' + wonWon(r.amount) + '</span>')
+    + '<span class="when">' + esc(dot(r.date)) + ' 접수</span>'
+    + '</div>';
+
+  const meta = '<div class="req-meta">'
+    + '<div><span class="k">과제</span>' + esc(pr ? pr.name : '—') + '</div>'
+    + '<div><span class="k">세목</span>' + esc(r.category || (isTravel ? '연구활동비 (정산 시 확인)' : '—')) + '</div>'
+    + '<div><span class="k">증빙</span>' + (r.receipt ? '첨부됨 (' + esc(r.receipt.name || '파일') + ')' : (isTravel ? '미첨부 — 다녀온 뒤 후첨 예정' : '미첨부')) + '</div>'
+    + (isTravel ? '<div class="full"><span class="k">출장 목적</span>' + esc(r.purpose || '—') + '</div>' : '')
+    + '</div>';
+
+  const controls = isTravel
+    ? '<div class="req-controls">'
+      + '<div class="field"><label>정산 금액 입력 (학생 입력 불가 · 직접 확정)</label>'
+      +   '<input type="number" min="0" step="1" inputmode="numeric" id="settle-amt-' + esc(r.id) + '" placeholder="예) 185000" /></div>'
+      + '<div class="field"><label>세목 확인</label><select id="settle-cat-' + esc(r.id) + '">' + catOpts + '</select></div>'
+      + '<button class="btn btn-warn" data-action="settle-travel" data-id="' + esc(r.id) + '">금액 확정 · 잔액 차감</button>'
+      + '<button class="btn btn-ghost" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙 보기</button>'
+      + '<button class="btn btn-ghost danger" data-action="reject-req" data-id="' + esc(r.id) + '">반려</button>'
+      + '</div>'
+    : '<div class="req-controls">'
+      + '<button class="btn" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙 미리보기</button>'
+      + '<button class="btn btn-primary" data-action="approve-req" data-id="' + esc(r.id) + '">승인 · 세목 잔액 반영</button>'
+      + '<button class="btn btn-ghost danger" data-action="reject-req" data-id="' + esc(r.id) + '">반려</button>'
+      + '<button class="btn btn-ghost danger" data-action="delete-req" data-id="' + esc(r.id) + '">삭제</button>'
+      + '</div>';
+
+  return '<article class="req-card' + (isTravel ? ' travel' : '') + '">' + head + meta + controls + '</article>';
+}
+
+function adminSettings(){
+  const projects = (S.projects || []).map(projEditor).join('');
+  const students = (S.students || []).map(stuRow).join('');
+  const labOptions = S.labs.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + ' · ' + esc(l.professor) + '</option>').join('');
+
+  return '<div class="card">'
+    + '<div class="card-head"><div><h2 class="card-title">과제 · 세목 · 학생 설정</h2>'
+    + '<div class="card-sub">필요할 때만 여는 설정 탭입니다. 바꾼 내용은 바로 저장됩니다.</div></div></div>'
+
+    /* 과제 */
+    + '<h3 style="font-size:13px;font-weight:800;margin:6px 0 10px">과제 등록 · 수정</h3>'
+    + projects
+    + '<div class="proj-card" style="background:#fafbfe">'
+    +   '<div class="proname" style="margin-bottom:10px">+ 새 과제 추가</div>'
+    +   '<div class="proj-grid">'
+    +     '<div class="field"><label>과제명</label><input id="np-name" placeholder="예) 가속기 인터랙션 (2027)" /></div>'
+    +     '<div class="field"><label>소속 연구실</label><select id="np-lab">' + labOptions + '</select></div>'
+    +     '<div class="field"><label>지원기관</label><input id="np-agency" placeholder="한국연구재단" /></div>'
+    +     '<div class="field"><label>과제번호</label><input id="np-number" placeholder="NRF-2027-0000" /></div>'
+    +     '<div class="field span2"><label>사업기간</label><div style="display:flex;gap:8px;align-items:center">'
+    +       '<input type="date" id="np-start" /><span class="muted">~</span><input type="date" id="np-end" /></div></div>'
+    +   '</div>'
+    +   '<button class="btn btn-primary btn-sm" style="margin-top:12px" data-action="add-project">과제 추가</button>'
+    + '</div>'
+
+    /* 학생 */
+    + '<h3 style="font-size:13px;font-weight:800;margin:22px 0 6px">참여 학생 · PIN · 과제 배정</h3>'
+    + '<p class="small muted" style="margin:0 0 10px">과제 배정은 과제를 눌러 켜고 끕니다(원터치). PIN은 숫자 4자리면 됩니다.</p>'
+    + '<div style="border:1px solid var(--line);border-radius:11px;padding:4px 14px">'
+    + '<div class="stu-row" style="border-bottom:1px solid var(--line2);padding:8px 0">'
+    +   '<div class="hd small muted">이름</div><div class="hd small muted">연구실</div><div class="hd small muted">PIN</div>'
+    +   '<div class="hd small muted">배정 과제</div><div></div></div>'
+    + students
+    + '</div>'
+    + '<div class="proj-card" style="background:#fafbfe;margin-top:12px">'
+    +   '<div class="proname" style="margin-bottom:10px">+ 학생 추가</div>'
+    +   '<div class="proj-grid">'
+    +     '<div class="field"><label>이름</label><input id="ns-name" placeholder="예) 홍길동" /></div>'
+    +     '<div class="field"><label>소속 연구실</label><select id="ns-lab">' + labOptions + '</select></div>'
+    +     '<div class="field"><label>PIN</label><input id="ns-pin" inputmode="numeric" maxlength="8" placeholder="1234" /></div>'
+    +   '</div>'
+    +   '<button class="btn btn-primary btn-sm" style="margin-top:12px" data-action="add-student">학생 추가</button>'
+    + '</div>'
+
+    /* 규정 URL / PIN */
+    + '<h3 style="font-size:13px;font-weight:800;margin:22px 0 6px">포털 설정</h3>'
+    + '<div class="proj-grid">'
+    +   '<div class="field span2"><label>관련 연구비 규정 바로가기 URL (PDF/링크)</label>'
+    +     '<div style="display:flex;gap:8px"><input id="cfg-regurl" value="' + esc(S.config.regUrl || '') + '" placeholder="https://..." />'
+    +     '<button class="btn btn-sm" data-action="save-regurl">저장</button></div></div>'
+    +   '<div class="field"><label>관리자 PIN</label>'
+    +     '<div style="display:flex;gap:8px"><input id="cfg-adminpin" inputmode="numeric" maxlength="8" value="' + esc(S.config.adminPin || '') + '" />'
+    +     '<button class="btn btn-sm" data-action="save-adminpin">저장</button></div></div>'
+    +   '<div class="field"><label>증빙 수신 메일</label><input value="' + esc(S.config.mailTo) + '" readonly /></div>'
+    + '</div>'
+
+    /* 백엔드 */
+    + '<h3 style="font-size:13px;font-weight:800;margin:22px 0 6px">백엔드 연결 (Cloudflare Worker)</h3>'
+    + '<div class="kv" style="gap:10px">'
+    +   '<input id="cfg-worker" value="' + esc(workerUrl) + '" placeholder="https://lab-portal-worker.계정.workers.dev" '
+    +     'style="flex:1;min-width:220px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:13px;font-family:inherit;background:#fbfcfe" />'
+    +   '<button class="btn btn-primary btn-sm" data-action="connect-worker">연결 테스트</button>'
+    +   '<button class="btn btn-sm" data-action="push-state">이 브라우저 상태를 Worker로 업로드</button>'
+    +   '<button class="btn btn-ghost danger btn-sm" data-action="disconnect-worker">연결 해제</button>'
+    + '</div>'
+    + '<p class="small ' + (mode === 'worker' ? 'status-ok' : 'status-off') + '" style="margin:9px 0 0">'
+    +   (mode === 'worker' ? '● Worker 연결됨 — 모든 기기에서 같은 데이터를 봅니다.' : '○ 로컬 모드 — 이 브라우저(localStorage)에만 저장됩니다.')
+    +   (ui.backendMsg ? ' · ' + esc(ui.backendMsg) : '') + '</p>'
+
+    /* 안내 */
+    + '<div class="callout" style="margin-top:18px">'
+    +   '<h4>자동 연동 안내</h4>'
+    +   '<ul>'
+    +     '<li>학생 신청·증빙 업로드 → 지메일(<b>' + esc(S.config.mailTo) + '</b>) 첨부 발송 + 노션 <b>✅ 은비 오늘 할 일</b> 추가</li>'
+    +     '<li>출장비는 학생이 금액을 쓰지 않고, 이 화면에서 금액을 확정하면 해당 세목 잔액이 줄어듭니다.</li>'
+    +     '<li>출장 다녀온 뒤 학생이 [+증빙 추가]를 누르면 지메일·GitHub·Worker 한도 소모 없이 증빙이 다시 전달됩니다.</li>'
+    +     '<li>연구실 구분: ' + S.labs.map(l => esc(l.name) + '(' + esc(l.professor) + ')').join(' · ') + ' — 과제·학생을 추가하면 바로 확장됩니다.</li>'
+    +   '</ul>'
+    + '</div>'
+    + '</div>';
+}
+
+function projEditor(p){
+  const stats = projectStats(p);
+  const labOptions = S.labs.map(l => '<option value="' + esc(l.id) + '"' + (l.id === p.lab ? ' selected' : '') + '>' + esc(l.name) + ' · ' + esc(l.professor) + '</option>').join('');
+  const rows = (p.budgets || []).map((b, i) => {
+    const st = stats[i] || {};
+    return '<div class="budget-edit-row" data-project="' + esc(p.id) + '" data-idx="' + i + '">'
+      + '<input data-bfield="category" value="' + esc(b.category) + '" />'
+      + '<input data-bfield="planned" type="number" min="0" step="1" value="' + esc(b.planned) + '" />'
+      + '<input data-bfield="prior" type="number" min="0" step="1" value="' + esc(b.prior || 0) + '" />'
+      + '<span class="small muted">잔액 ' + won(st.remain) + '</span>'
+      + '<button class="btn btn-ghost danger btn-sm" data-action="del-budget" data-id="' + esc(p.id) + '" data-idx="' + i + '">삭제</button>'
+      + '</div>';
+  }).join('');
+
+  return '<div class="proj-card">'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
+    +   '<span class="proname">' + esc(p.name) + '</span>' + labBadge(p.lab)
+    +   '<span class="small muted">세목 ' + (p.budgets || []).length + '개</span>'
+    +   '<span style="margin-left:auto;display:flex;gap:6px">'
+    +     '<button class="btn btn-primary btn-sm" data-action="save-project" data-id="' + esc(p.id) + '">저장</button>'
+    +     '<button class="btn btn-ghost danger btn-sm" data-action="del-project" data-id="' + esc(p.id) + '">과제 삭제</button>'
+    +   '</span>'
+    + '</div>'
+    + '<div class="proj-grid" data-project="' + esc(p.id) + '">'
+    +   '<div class="field span2"><label>과제명</label><input data-pfield="name" value="' + esc(p.name) + '" /></div>'
+    +   '<div class="field"><label>소속 연구실</label><select data-pfield="lab">' + labOptions + '</select></div>'
+    +   '<div class="field"><label>지원기관</label><input data-pfield="agency" value="' + esc(p.agency) + '" /></div>'
+    +   '<div class="field"><label>과제번호</label><input data-pfield="number" value="' + esc(p.number) + '" /></div>'
+    +   '<div class="field"><label>사업기간</label><div style="display:flex;gap:6px;align-items:center">'
+    +     '<input type="date" data-pfield="start" value="' + esc(p.start) + '" /><span class="muted">~</span>'
+    +     '<input type="date" data-pfield="end" value="' + esc(p.end) + '" /></div></div>'
+    + '</div>'
+    + '<div class="budget-edit">'
+    +   '<div class="budget-edit-row"><div class="hd">세목명</div><div class="hd">편성액</div><div class="hd">기존 사용액</div><div class="hd">현재 잔액</div><div></div></div>'
+    +   rows
+    +   '<button class="btn btn-sm" data-action="add-budget" data-id="' + esc(p.id) + '">+ 세목 추가</button>'
+    + '</div>'
+    + '</div>';
+}
+
+function stuRow(s){
+  const labOptions = S.labs.map(l => '<option value="' + esc(l.id) + '"' + (l.id === s.lab ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('');
+  const assign = (S.projects || []).map(p =>
+    '<label class="' + ((s.projects || []).indexOf(p.id) >= 0 ? 'on' : '') + '">'
+    + '<input type="checkbox" data-action="toggle-assign" data-sid="' + esc(s.id) + '" data-pid="' + esc(p.id) + '"'
+    + ((s.projects || []).indexOf(p.id) >= 0 ? ' checked' : '') + ' />'
+    + esc(p.name) + '</label>').join('');
+  return '<div class="stu-row">'
+    + '<input data-sfield="name" data-id="' + esc(s.id) + '" value="' + esc(s.name) + '" />'
+    + '<select data-sfield="lab" data-id="' + esc(s.id) + '">' + labOptions + '</select>'
+    + '<input data-sfield="pin" data-id="' + esc(s.id) + '" inputmode="numeric" maxlength="8" value="' + esc(s.pin) + '" />'
+    + '<div class="assign">' + (assign || '<span class="small muted">과제 없음</span>') + '</div>'
+    + '<button class="btn btn-ghost danger btn-sm" data-action="del-student" data-id="' + esc(s.id) + '">삭제</button>'
+    + '</div>';
+}
+
+/* ------------------------------ 상단바 ------------------------------ */
+function topbar(role, actions){
+  const isAdmin = role === 'ADMIN';
+  return '<header class="topbar"><div class="wrap"><div class="topbar-inner">'
+    + '<div class="brand">'
+    +   '<div class="brand-title">' + esc(S.config.title)
+    +     '<span class="role-badge' + (isAdmin ? ' admin' : '') + '">' + role + '</span></div>'
+    +   '<div class="brand-sub">' + (isAdmin ? '평소엔 [접수·정산 처리]만 보면 되고, 과제 추가할 때만 [과제·세목·학생 설정] 탭으로 이동'
+          : esc(S.config.subtitle) + ' · 증빙 통합 관리') + '</div>'
+    + '</div>'
+    + '<div class="top-actions">' + actions + '</div>'
+    + '</div></div></header>';
+}
+function topButtons(withReg){
+  return (withReg ? '<button class="btn" data-action="open-reg">연구비 규정 바로가기 ↗</button>' : '')
+    + '<button class="btn" data-action="switch-user">전환</button>'
+    + '<button class="btn" data-action="logout">로그아웃</button>';
+}
+
+/* ============================ 동작 처리 ============================ */
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if(!el) return;
+  const action = el.getAttribute('data-action');
+  if(!action) return;
+
+  switch(action){
+    case 'goto-admin': ui.screen = 'admin-login'; openAdminLogin(); break;
+    case 'close-modal': closeModal(); break;
+    case 'logout': writeSession(null); ui.draft = newDraft('travel'); ui.screen='auto'; closeModal(); render(); break;
+    case 'switch-user': writeSession(null); ui.draft = newDraft('travel'); ui.screen='login'; render(); toast('다른 이름으로 로그인할 수 있습니다'); break;
+    case 'open-reg': {
+      const url = (S.config.regUrl || '').trim();
+      if(!url){ toast('관리자 설정에서 규정 URL을 먼저 등록하세요', 'err'); break; }
+      window.open(url, '_blank', 'noopener');
+      break;
+    }
+    case 'select-project': ui.projectId = el.getAttribute('data-id'); ui.draft.category=''; render(); break;
+    case 'set-type': {
+      const t = el.getAttribute('data-type');
+      const keep = { file: ui.draft.file };
+      ui.draft = Object.assign(newDraft(t === 'travel' ? 'travel' : t), keep);
+      render(); break;
+    }
+    case 'set-filter': ui.filter = el.getAttribute('data-filter'); render(); break;
+    case 'pick-file': pickFile(null); break;
+    case 'clear-file': ui.draft.file = null; render(); break;
+    case 'submit-request': e.preventDefault(); await submitRequest(); break;
+    case 'add-receipt': pickFile(el.getAttribute('data-id')); break;
+    case 'preview-receipt': previewReceipt(el.getAttribute('data-id')); break;
+    case 'admin-tab': ui.adminTab = el.getAttribute('data-tab'); render(); break;
+    case 'settle-travel': await settleTravel(el.getAttribute('data-id')); break;
+    case 'approve-req': await setStatus(el.getAttribute('data-id'), '승인'); break;
+    case 'reject-req': await setStatus(el.getAttribute('data-id'), '반려'); break;
+    case 'delete-req': await deleteRequest(el.getAttribute('data-id')); break;
+    case 'add-project': addProject(); break;
+    case 'save-project': saveProject(el.getAttribute('data-id')); break;
+    case 'del-project': delProject(el.getAttribute('data-id')); break;
+    case 'add-budget': addBudget(el.getAttribute('data-id')); break;
+    case 'del-budget': delBudget(el.getAttribute('data-id'), Number(el.getAttribute('data-idx'))); break;
+    case 'add-student': addStudent(); break;
+    case 'del-student': delStudent(el.getAttribute('data-id')); break;
+    case 'save-regurl': saveRegUrl(); break;
+    case 'save-adminpin': saveAdminPin(); break;
+    case 'connect-worker': await connectWorker(); break;
+    case 'push-state': await pushState(); break;
+    case 'disconnect-worker': localStorage.removeItem(WORKER_KEY); workerUrl=''; mode='local'; ui.backendMsg='연결 해제됨'; render(); break;
+    default: break;
+  }
+});
+
+document.addEventListener('change', async (e) => {
+  const t = e.target;
+  const action = t.getAttribute && t.getAttribute('data-action');
+  if(action === 'toggle-assign'){
+    const sid = t.getAttribute('data-sid'), pid = t.getAttribute('data-pid');
+    const s = studentOf(sid); if(!s) return;
+    s.projects = s.projects || [];
+    if(t.checked){ if(s.projects.indexOf(pid) < 0) s.projects.push(pid); }
+    else s.projects = s.projects.filter(x => x !== pid);
+    await persistAdmin();
+    render();
+    return;
+  }
+  const sf = t.getAttribute && t.getAttribute('data-sfield');
+  if(sf){
+    const s = studentOf(t.getAttribute('data-id'));
+    if(!s) return;
+    if(sf === 'pin') s.pin = String(t.value || '').trim();
+    else s[sf] = t.value;
+    await persistAdmin();
+    render();
+    return;
+  }
+  if(t.id === 'file-input') return;
+});
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  const d = t.getAttribute && t.getAttribute('data-draft');
+  if(d){ ui.draft[d] = t.value; return; }
+});
+
+document.addEventListener('submit', async (e) => {
+  if(e.target && e.target.id === 'login-form'){
+    e.preventDefault();
+    const id = document.getElementById('li-name').value;
+    const pin = (document.getElementById('li-pin').value || '').trim();
+    const s = studentOf(id);
+    if(!s){ toast('이름을 선택하세요', 'err'); return; }
+    if(pin !== String(s.pin)){
+      // Worker 모드에서는 서버 검증을 우선 시도
+      if(mode === 'worker'){
+        try { await api('/api/login', { studentId:id, pin }); }
+        catch(err){ toast('PIN이 맞지 않습니다', 'err'); return; }
+      } else { toast('PIN이 맞지 않습니다', 'err'); return; }
+    }
+    writeSession({ role:'student', studentId:id, pin, at:Date.now() });
+    ui.projectId = (s.projects || [])[0] || null;
+    ui.draft = newDraft('travel');
+    render();
+    toast(s.name + ' 님, 반갑습니다');
+  }
+  if(e.target && e.target.id === 'admin-login-form'){
+    e.preventDefault();
+    const pin = (document.getElementById('ai-pin').value || '').trim();
+    if(mode === 'worker'){
+      try { await api('/api/admin-login', { pin }); }
+      catch(err){
+        if(pin !== String(S.config.adminPin)){ toast('관리자 PIN이 맞지 않습니다', 'err'); return; }
+      }
+    } else if(pin !== String(S.config.adminPin)){
+      toast('관리자 PIN이 맞지 않습니다', 'err'); return;
+    }
+    writeSession({ role:'admin', pin, at:Date.now() });
+    ui.adminTab = 'intake';
+    closeModal(); render();
+    toast('관리자 화면입니다');
+  }
+});
+
+/* ------------------------------ 로그인 보조 ------------------------------ */
+function openAdminLogin(){
+  openModal('<div class="modal-card">'
+    + '<h3>관리자 로그인</h3><p>조은비 님 전용 화면입니다. 관리자 PIN을 입력하세요.</p>'
+    + '<form id="admin-login-form">'
+    + '<div class="field"><label>관리자 PIN</label><input id="ai-pin" inputmode="numeric" maxlength="8" placeholder="••••" autofocus /></div>'
+    + '<div style="display:flex;gap:8px;margin-top:6px">'
+    + '<button class="btn btn-primary" type="submit" style="flex:1">들어가기</button>'
+    + '<button class="btn" type="button" data-action="close-modal">취소</button>'
+    + '</div>'
+    + '<p class="hint">초기 관리자 PIN은 <b>0000</b> 입니다. 로그인 후 설정 탭에서 바꿀 수 있습니다.</p>'
+    + '</form></div>');
+  const input = document.getElementById('ai-pin');
+  if(input) setTimeout(() => input.focus(), 60);
+}
+
+/* ------------------------------ 파일 처리 ------------------------------ */
+function pickFile(requestId){
+  ui.pendingFile = requestId ? { requestId } : null;
+  const input = document.getElementById('file-input');
+  input.value = '';
+  input.click();
+}
+document.getElementById('file-input').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  if(file.size > 4 * 1024 * 1024){
+    toast('파일이 4MB를 넘습니다. 사진은 축소해서 올려주세요', 'err');
+    return;
+  }
+  const target = ui.pendingFile;
+  ui.pendingFile = null;
+  if(target && target.requestId){
+    await attachReceipt(target.requestId, file);
+  } else {
+    ui.draft.file = file;
+    render();
+  }
+});
+
+function readAsDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ''));
+    fr.onerror = () => reject(new Error('파일을 읽을 수 없습니다'));
+    fr.readAsDataURL(file);
+  });
+}
+function base64Of(dataUrl){ const i = String(dataUrl).indexOf(','); return i >= 0 ? String(dataUrl).slice(i+1) : ''; }
+
+/* ------------------------------ 학생 제출 ------------------------------ */
+async function submitRequest(){
+  if(busy) return;
+  const stu = curStudent();
+  if(!stu) { toast('다시 로그인하세요', 'err'); return; }
+  const p = projectOf(ui.projectId);
+  if(!p){ toast('과제를 선택하세요', 'err'); return; }
+  const d = ui.draft;
+  const isTravel = d.type === 'travel';
+
+  let req = {
+    id: uid(), date: todayStr(), studentId: stu.id, studentName: stu.name,
+    projectId: p.id, type: isTravel ? 'travel' : 'claim', status: '대기',
+    receipt: null
+  };
+
+  if(isTravel){
+    if(!d.startDate || !d.endDate){ toast('출장 기간(시작일·종료일)을 입력하세요', 'err'); return; }
+    if(d.endDate < d.startDate){ toast('종료일이 시작일보다 빠릅니다', 'err'); return; }
+    if(!(d.place || '').trim()){ toast('출장 장소를 입력하세요', 'err'); return; }
+    if(!(d.purpose || '').trim()){ toast('출장 목적을 입력하세요', 'err'); return; }
+    Object.assign(req, {
+      category: d.category || '연구활동비', place: d.place.trim(), purpose: d.purpose.trim(),
+      startDate: d.startDate, endDate: d.endDate, amount: null
+    });
+  } else {
+    const amount = Number(String(d.amount).replace(/[^0-9]/g, ''));
+    if(!amount){ toast('금액을 입력하세요', 'err'); return; }
+    if(!(d.item || '').trim()){ toast('품목/내용을 입력하세요', 'err'); return; }
+    Object.assign(req, {
+      category: d.category || (d.type === '재료비·구매' ? '연구재료비' : '연구활동비'),
+      item: d.item.trim(), amount
+    });
+  }
+
+  busy = true;
+  try {
+    if(d.file){
+      const dataUrl = await readAsDataUrl(d.file);
+      req.receipt = { name: d.file.name, mime: d.file.type || 'application/octet-stream', dataUrl, size: d.file.size };
+    }
+
+    let delivery = null;
+    if(mode === 'worker' && workerUrl){
+      try {
+        const res = await api('/api/submit', { studentId: stu.id, pin: session.pin, request: req });
+        if(res.state){ S = res.state; saveLocal(); }
+        else { S.requests.unshift(req); saveLocal(); }
+        delivery = res.delivery || null;
+      } catch(err){
+        S.requests.unshift(req); saveLocal();
+        toast('서버 전송 실패 — 이 브라우저에 저장했습니다 (' + err.message + ')', 'err');
+      }
+    } else {
+      S.requests.unshift(req); saveLocal();
+    }
+
+    ui.draft = newDraft(isTravel ? 'travel' : d.type);
+    render();
+    const msg = delivery
+      ? '신청 완료 · 지메일 ' + (delivery.mail === 'sent' ? '전송' : (delivery.mail === 'skipped' ? '미설정' : '실패'))
+        + ' · 노션 ' + (delivery.notion === 'created' ? '할 일 추가' : (delivery.notion === 'skipped' ? '미설정' : '실패'))
+      : '신청 완료 — 이 브라우저에 저장했습니다';
+    toast(msg, 'ok');
+  } finally {
+    busy = false;
+  }
+}
+
+async function attachReceipt(id, file){
+  const r = (S.requests || []).find(x => x.id === id);
+  if(!r){ toast('신청 건을 찾을 수 없습니다', 'err'); return; }
+  try {
+    const dataUrl = await readAsDataUrl(file);
+    const receipt = { name: file.name, mime: file.type || 'application/octet-stream', dataUrl, size: file.size, at: nowStr() };
+
+    if(mode === 'worker' && workerUrl){
+      try {
+        const res = await api('/api/receipt', { studentId: r.studentId, pin: session.pin, requestId: id, receipt });
+        if(res.state) S = res.state; else r.receipt = receipt;
+      } catch(err){
+        r.receipt = receipt;
+        toast('서버 전송 실패 — 이 브라우저에 저장했습니다', 'err');
+      }
+    } else {
+      r.receipt = receipt;
+    }
+    saveLocal(); render();
+    toast('증빙을 추가했습니다 · 지메일로 전달됩니다', 'ok');
+  } catch(err){ toast(err.message, 'err'); }
+}
+
+function previewReceipt(id){
+  const r = (S.requests || []).find(x => x.id === id);
+  if(!r || !r.receipt){ toast('첨부된 증빙이 없습니다', 'err'); return; }
+  const rec = r.receipt;
+  if(!rec.dataUrl){
+    openModal('<div class="modal-card"><h3>' + esc(rec.name || '증빙') + '</h3>'
+      + '<p>샘플 데이터라 실제 파일은 없습니다. 실제 신청부터는 업로드한 영수증·PDF가 여기에 표시됩니다.</p>'
+      + '<button class="btn btn-primary btn-block" data-action="close-modal">닫기</button></div>');
+    return;
+  }
+  if((rec.mime || '').indexOf('image/') === 0){
+    openModal('<div class="modal-card" style="max-width:640px"><h3>' + esc(rec.name || '증빙') + '</h3>'
+      + '<p>' + esc(rec.at || '') + '</p><img src="' + rec.dataUrl + '" alt="증빙 미리보기" />'
+      + '<div style="display:flex;gap:8px;margin-top:14px">'
+      + '<a class="btn btn-primary" href="' + rec.dataUrl + '" download="' + esc(rec.name || 'receipt') + '">다운로드</a>'
+      + '<button class="btn" data-action="close-modal">닫기</button></div></div>');
+  } else {
+    const w = window.open('', '_blank');
+    if(w){ w.document.write('<title>' + esc(rec.name || '증빙') + '</title><iframe src="' + rec.dataUrl + '" style="border:0;width:100%;height:100vh"></iframe>'); w.document.close(); }
+    else toast('팝업이 차단되었습니다. 다운로드로 확인하세요', 'err');
+  }
+}
+
+/* ------------------------------ 관리자 처리 ------------------------------ */
+async function persistAdmin(){
+  saveLocal();
+  if(mode === 'worker' && workerUrl && session && session.role === 'admin'){
+    try {
+      const res = await api('/api/state', { adminPin: session.pin, state: S });
+      if(res.state) S = res.state;
+      ui.backendMsg = '동기화 ' + nowStr();
+    } catch(e){ ui.backendMsg = '동기화 실패: ' + e.message; }
+  }
+}
+
+async function settleTravel(id){
+  const r = (S.requests || []).find(x => x.id === id);
+  if(!r) return;
+  const amtEl = document.getElementById('settle-amt-' + id);
+  const catEl = document.getElementById('settle-cat-' + id);
+  const amount = Number(String(amtEl ? amtEl.value : '').replace(/[^0-9]/g, ''));
+  if(!amount){ toast('정산 금액을 입력하세요', 'err'); if(amtEl) amtEl.focus(); return; }
+  const category = catEl ? catEl.value : (r.category || '연구활동비');
+  const p = projectOf(r.projectId);
+  if(p){
+    const stat = projectStats(p).find(b => b.category === category);
+    if(stat && amount > stat.remain){
+      const ok = window.confirm('잔액(' + won(stat.remain) + '원)보다 큰 금액입니다. 그래도 확정할까요?');
+      if(!ok) return;
+    }
+  }
+  r.amount = amount;
+  r.category = category;
+  r.status = '확정';
+  r.settledAt = nowStr();
+  if(mode === 'worker' && workerUrl){
+    try {
+      const res = await api('/api/admin/settle', { adminPin: session.pin, requestId: id, action:'settle', amount, category });
+      if(res.state) S = res.state;
+    } catch(e){ toast('서버 반영 실패 — 브라우저에만 반영했습니다', 'err'); }
+  }
+  saveLocal(); render();
+  toast('금액 확정 · ' + category + ' 잔액에서 ' + wonWon(amount) + ' 차감했습니다', 'ok');
+}
+
+async function setStatus(id, status){
+  const r = (S.requests || []).find(x => x.id === id);
+  if(!r) return;
+  if(status === '반려' && !window.confirm('이 신청을 반려할까요? 잔액은 차감되지 않습니다.')) return;
+  if(status === '승인' && !r.amount){ toast('금액이 없는 건은 승인할 수 없습니다', 'err'); return; }
+  r.status = status;
+  r.settledAt = nowStr();
+  if(mode === 'worker' && workerUrl){
+    try {
+      const res = await api('/api/admin/settle', { adminPin: session.pin, requestId: id, action: status === '승인' ? 'approve' : 'reject' });
+      if(res.state) S = res.state;
+    } catch(e){ toast('서버 반영 실패 — 브라우저에만 반영했습니다', 'err'); }
+  }
+  saveLocal(); render();
+  toast(status === '승인' ? '승인 · 세목 잔액에 반영했습니다' : '반려했습니다', status === '승인' ? 'ok' : undefined);
+}
+
+async function deleteRequest(id){
+  if(!window.confirm('이 신청 기록을 삭제할까요? 되돌릴 수 없습니다.')) return;
+  S.requests = (S.requests || []).filter(x => x.id !== id);
+  if(mode === 'worker' && workerUrl){
+    try { const res = await api('/api/admin/settle', { adminPin: session.pin, requestId: id, action:'delete' }); if(res.state) S = res.state; }
+    catch(e){ toast('서버 반영 실패 — 브라우저에서만 삭제했습니다', 'err'); }
+  }
+  saveLocal(); render();
+}
+
+/* ------------------------------ 설정 처리 ------------------------------ */
+function readProjectForm(id){
+  const p = projectOf(id); if(!p) return null;
+  document.querySelectorAll('.proj-grid[data-project="' + id + '"] [data-pfield]').forEach(inp => {
+    p[inp.getAttribute('data-pfield')] = inp.value;
+  });
+  document.querySelectorAll('.budget-edit-row[data-project="' + id + '"]').forEach(row => {
+    const idx = Number(row.getAttribute('data-idx'));
+    if(!p.budgets[idx]) return;
+    row.querySelectorAll('[data-bfield]').forEach(inp => {
+      const f = inp.getAttribute('data-bfield');
+      p.budgets[idx][f] = (f === 'category') ? inp.value : Number(String(inp.value).replace(/[^0-9]/g, '') || 0);
+    });
+  });
+  p.name = (p.name || '').trim() || '(이름 없음)';
+  return p;
+}
+
+async function saveProject(id){
+  readProjectForm(id);
+  await persistAdmin(); render(); toast('과제 정보를 저장했습니다', 'ok');
+}
+async function addProject(){
+  const name = (document.getElementById('np-name').value || '').trim();
+  if(!name){ toast('과제명을 입력하세요', 'err'); return; }
+  const p = {
+    id: 'p' + Date.now().toString(36),
+    name,
+    lab: document.getElementById('np-lab').value || 'SMPL',
+    agency: (document.getElementById('np-agency').value || '').trim() || '미지정',
+    number: (document.getElementById('np-number').value || '').trim() || '—',
+    start: document.getElementById('np-start').value || '',
+    end: document.getElementById('np-end').value || '',
+    budgets: [
+      { category:'연구재료비', planned:0, prior:0 },
+      { category:'연구활동비', planned:0, prior:0 },
+      { category:'학생인건비', planned:0, prior:0 },
+      { category:'연구장비·기기비', planned:0, prior:0 }
+    ]
+  };
+  S.projects.push(p);
+  await persistAdmin(); render(); toast('과제를 추가했습니다. 세목 편성액을 입력하세요', 'ok');
+}
+async function delProject(id){
+  const p = projectOf(id); if(!p) return;
+  const cnt = (S.requests || []).filter(r => r.projectId === id).length;
+  if(!window.confirm('"' + p.name + '" 과제를 삭제할까요?' + (cnt ? ' 연결된 신청 ' + cnt + '건은 목록에 남습니다.' : ''))) return;
+  S.projects = S.projects.filter(x => x.id !== id);
+  S.students.forEach(s => { s.projects = (s.projects || []).filter(x => x !== id); });
+  await persistAdmin(); render();
+}
+async function addBudget(id){
+  const p = readProjectForm(id); if(!p) return;
+  p.budgets.push({ category:'새 세목', planned:0, prior:0 });
+  await persistAdmin(); render();
+}
+async function delBudget(id, idx){
+  const p = readProjectForm(id); if(!p) return;
+  p.budgets.splice(idx, 1);
+  await persistAdmin(); render();
+}
+async function addStudent(){
+  const name = (document.getElementById('ns-name').value || '').trim();
+  const pin = (document.getElementById('ns-pin').value || '').trim() || '1234';
+  if(!name){ toast('학생 이름을 입력하세요', 'err'); return; }
+  if(!/^\d{4,8}$/.test(pin)){ toast('PIN은 숫자 4자리로 정하세요', 'err'); return; }
+  S.students.push({ id:'s' + Date.now().toString(36), name, lab: document.getElementById('ns-lab').value || 'SMPL', pin, projects: [] });
+  await persistAdmin(); render(); toast(name + ' 님을 추가했습니다. 과제를 배정하세요', 'ok');
+}
+async function delStudent(id){
+  const s = studentOf(id); if(!s) return;
+  if(!window.confirm(s.name + ' 님을 삭제할까요?')) return;
+  S.students = S.students.filter(x => x.id !== id);
+  await persistAdmin(); render();
+}
+async function saveRegUrl(){
+  const v = (document.getElementById('cfg-regurl').value || '').trim();
+  S.config.regUrl = v;
+  await persistAdmin(); render(); toast('규정 URL을 저장했습니다', 'ok');
+}
+async function saveAdminPin(){
+  const v = (document.getElementById('cfg-adminpin').value || '').trim();
+  if(!/^\d{4,8}$/.test(v)){ toast('관리자 PIN은 숫자 4자리로 정하세요', 'err'); return; }
+  S.config.adminPin = v;
+  if(session && session.role === 'admin') session.pin = v, sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  await persistAdmin(); render(); toast('관리자 PIN을 바꿨습니다', 'ok');
+}
+
+async function connectWorker(){
+  const url = (document.getElementById('cfg-worker').value || '').trim();
+  if(!url){ toast('Worker URL을 입력하세요', 'err'); return; }
+  ui.backendMsg = '연결 확인 중…'; render();
+  try {
+    const res = await fetch(url.replace(/\/+$/, '') + '/api/state');
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if(data.ok === false) throw new Error(data.error || '연결 실패');
+    workerUrl = url; localStorage.setItem(WORKER_KEY, url); mode = 'worker';
+    if(data.state && data.state.projects){ S = data.state; saveLocal(); }
+    else {
+      // 서버가 비어 있으면 이 브라우저 상태를 올린다
+      await api('/api/state', { adminPin: session.pin, state: S });
+    }
+    ui.backendMsg = '연결됨';
+    render(); toast('Worker에 연결했습니다 · 실시간 동기화', 'ok');
+  } catch(err){
+    mode = 'local';
+    ui.backendMsg = '연결 실패: ' + err.message;
+    render(); toast('연결 실패: ' + err.message, 'err');
+  }
+}
+async function pushState(){
+  if(!workerUrl){ toast('먼저 Worker URL을 연결하세요', 'err'); return; }
+  try {
+    const res = await api('/api/state', { adminPin: session.pin, state: S });
+    if(res.state) S = res.state;
+    mode = 'worker'; ui.backendMsg = '업로드 완료 ' + nowStr(); render();
+    toast('현재 상태를 Worker로 업로드했습니다', 'ok');
+  } catch(err){ toast('업로드 실패: ' + err.message, 'err'); }
+}
+
+/* ------------------------------ 초기화 ------------------------------ */
+async function init(){
+  S = loadLocal();
+  render();
+  if(workerUrl){
+    try {
+      const res = await fetch(workerUrl.replace(/\/+$/, '') + '/api/state');
+      const data = await res.json();
+      if(data && data.ok && data.state && data.state.projects){
+        S = data.state; mode = 'worker'; saveLocal(); render();
+      }
+    } catch(e){ mode = 'local'; }
+  }
+}
+init();
+</script>
+</body>
+</html>

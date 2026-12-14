@@ -1,0 +1,201 @@
+/**
+ * 연구실 연구비·증빙 통합 포털 — Google Apps Script 웹훅
+ * ------------------------------------------------------------------
+ * 하는 일
+ *   1) 포털(Cloudflare Worker)에서 넘어온 신청·증빙을 지메일로 첨부 발송
+ *   2) 노션 「✅ 은비 오늘 할 일」 DB 에 확인용 행 자동 추가
+ *
+ * 설정 (Apps Script 편집기 > 프로젝트 설정 > 스크립트 속성)
+ *   MAIL_TO        : mynamebiya@gmail.com            (기본값 내장)
+ *   NOTION_TOKEN   : Notion 내부 통합 토큰 (secret_...)
+ *   NOTION_DS_ID   : 4238d929-53b6-80b7-b77c-000b394f4d4e   (✅ 은비 오늘 할 일)
+ *   SECRET         : Worker 의 WEBHOOK_SECRET 과 같은 임의 문자열 (선택)
+ *   PORTAL_URL     : https://hamtole.github.io/lab-portal/  (메일에 넣을 링크)
+ *
+ * 배포
+ *   배포 > 새 배포 > 유형: 웹 앱
+ *   - 다음 사용자로 실행: 나
+ *   - 액세스 권한: 모든 사용자
+ *   배포 후 나오는 /exec URL 을 Worker 환경 변수 GAS_WEBHOOK_URL 에 넣는다.
+ */
+
+var DEFAULT_MAIL_TO = 'mynamebiya@gmail.com';
+var DEFAULT_NOTION_DS = '4238d929-53b6-80b7-b77c-000b394f4d4e';
+var NOTION_VERSION = '2025-09-03';
+
+function props_() { return PropertiesService.getScriptProperties(); }
+function p_(key, fallback) {
+  var v = props_().getProperty(key);
+  return (v === null || v === undefined || v === '') ? (fallback || '') : v;
+}
+
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, service: 'lab-portal-gas' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var out = { ok: true, mail: 'skipped', notion: 'skipped', reason: '' };
+  try {
+    var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var body = JSON.parse(raw);
+
+    var secret = p_('SECRET', '');
+    if (secret && String(body.secret || '') !== secret) {
+      return jsonOut({ ok: false, error: 'secret 불일치' });
+    }
+
+    var type = body.type || 'submit';
+    var req = body.request || {};
+    var stu = body.student || {};
+    var proj = body.project || {};
+    var mailTo = p_('MAIL_TO', DEFAULT_MAIL_TO);
+
+    // 1) 지메일 발송
+    try {
+      out.mail = sendMail_(type, req, stu, proj, mailTo);
+    } catch (err) {
+      out.mail = 'failed';
+      out.reason += 'mail: ' + err + ' ';
+    }
+
+    // 2) 노션 오늘 할 일 추가 (신청 접수와 증빙 후첨만)
+    try {
+      out.notion = addNotionTodo_(type, req, stu, proj);
+    } catch (err) {
+      out.notion = 'failed';
+      out.reason += 'notion: ' + err + ' ';
+    }
+
+    return jsonOut(out);
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err) });
+  }
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function won_(n) {
+  if (n === null || n === undefined || n === '') return '미정';
+  return Number(n).toLocaleString('ko-KR') + '원';
+}
+
+function travelSpan_(r) {
+  if (!r.startDate && !r.endDate) return '일정 미정';
+  return (r.startDate || '') + ' ~ ' + (r.endDate || '');
+}
+
+function subjectFor_(type, req, stu, proj) {
+  var name = stu.name || req.studentName || '학생';
+  var project = proj.name || '과제';
+  if (type === 'receipt') return '[연구비 증빙] ' + name + ' 출장 증빙 후첨 — ' + project;
+  if (type === 'settled') return '[연구비 정산] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount) + ' 확정 — ' + project;
+  if (req.type === 'travel') return '[연구비 출장신청] ' + name + ' ' + (req.place || '') + ' (' + travelSpan_(req) + ')';
+  return '[연구비 청구] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount);
+}
+
+function bodyFor_(type, req, stu, proj, mailTo) {
+  var L = [];
+  L.push('■ 구분: ' + (type === 'receipt' ? '출장 후 증빙 후첨' : type === 'settled' ? '정산 금액 확정' : (req.type === 'travel' ? '출장비 신청' : '청구')));
+  L.push('■ 신청자: ' + (stu.name || req.studentName || '-') + ' (' + (stu.labName || stu.lab || 'SMPL') + ')');
+  L.push('■ 과제: ' + (proj.name || '-') + ' / ' + (proj.number || '-') + (proj.agency ? ' / ' + proj.agency : ''));
+  if (req.type === 'travel') {
+    L.push('■ 출장 기간: ' + travelSpan_(req));
+    L.push('■ 출장 장소: ' + (req.place || '-'));
+    L.push('■ 출장 목적: ' + (req.purpose || '-'));
+    L.push('■ 금액: ' + (type === 'settled' ? won_(req.amount) : '정산 시 확정 (학생 입력 없음)'));
+  } else {
+    L.push('■ 세목: ' + (req.category || '-'));
+    L.push('■ 내용: ' + (req.item || '-'));
+    L.push('■ 금액: ' + won_(req.amount));
+  }
+  L.push('■ 증빙: ' + (req.receipt && req.receipt.name ? req.receipt.name : '첨부 없음'));
+  L.push('■ 접수일: ' + (req.date || ''));
+  if (type === 'settled') L.push('■ 정산일: ' + (req.settledAt || ''));
+  var portal = p_('PORTAL_URL', '');
+  if (portal) L.push('');
+  if (portal) L.push('포털에서 처리: ' + portal);
+  L.push('');
+  L.push('— 연구실 연구비·증빙 통합 포털 자동 발송 (' + mailTo + ')');
+  return L.join('\n');
+}
+
+function sendMail_(type, req, stu, proj, mailTo) {
+  var subject = subjectFor_(type, req, stu, proj);
+  var body = bodyFor_(type, req, stu, proj, mailTo);
+  var options = { name: '연구실 연구비 포털' };
+
+  var rec = req.receipt;
+  if (rec && rec.dataUrl) {
+    try {
+      var parts = String(rec.dataUrl).split(',');
+      var b64 = parts.length > 1 ? parts[1] : String(rec.dataUrl);
+      var blob = Utilities.newBlob(Utilities.base64Decode(b64), rec.mime || 'application/octet-stream', rec.name || 'evidence');
+      options.attachments = [blob];
+    } catch (err) {
+      body += '\n\n(첨부 파일 변환 실패: ' + err + ')';
+    }
+  }
+  GmailApp.sendEmail(mailTo, subject, body, options);
+  return 'sent';
+}
+
+/* ---------------------------- 노션 연동 ---------------------------- */
+function addNotionTodo_(type, req, stu, proj) {
+  var token = p_('NOTION_TOKEN', '');
+  if (!token) return 'skipped';
+
+  var dsId = p_('NOTION_DS_ID', DEFAULT_NOTION_DS);
+  var name = stu.name || req.studentName || '학생';
+  var project = proj.name || '과제';
+  var title;
+
+  if (type === 'receipt') {
+    title = '[연구비] ' + name + ' 출장 증빙 확인 — ' + project + ' (' + travelSpan_(req) + ')';
+  } else if (type === 'settled') {
+    title = '[연구비] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount) + ' 정산 확정 — ' + project;
+  } else if (req.type === 'travel') {
+    title = '[연구비] ' + name + ' 출장신청 확인 (금액 확정 필요) — ' + (req.place || '') + ' ' + travelSpan_(req);
+  } else {
+    title = '[연구비] ' + name + ' ' + (req.category || '') + ' 청구 승인 — ' + won_(req.amount) + ' / ' + project;
+  }
+
+  var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  var payload = {
+    parent: { type: 'data_source_id', data_source_id: dsId },
+    properties: {
+      '할 일': { title: [{ type: 'text', text: { content: title.slice(0, 1900) } }] },
+      '카테고리': { select: { name: '연구실' } },
+      '출처': { select: { name: '도롱 추가' } },
+      '기한': { date: { start: today } },
+      '완료': { checkbox: false }
+    }
+  };
+
+  var res = UrlFetchApp.fetch('https://api.notion.com/v1/pages', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'Authorization': 'Bearer ' + token, 'Notion-Version': NOTION_VERSION },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  if (code >= 200 && code < 300) return 'created';
+
+  // data_source_id 방식을 지원하지 않는 워크스페이스면 database_id 로 한 번 더 시도
+  if (code === 400) {
+    payload.parent = { type: 'database_id', database_id: p_('NOTION_DB_ID', '4238d929-53b6-808a-88de-e2da7be758b7') };
+    var res2 = UrlFetchApp.fetch('https://api.notion.com/v1/pages', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'Authorization': 'Bearer ' + token, 'Notion-Version': '2022-06-28' },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    if (res2.getResponseCode() >= 200 && res2.getResponseCode() < 300) return 'created';
+    throw new Error('Notion ' + res2.getResponseCode() + ': ' + res2.getContentText().slice(0, 180));
+  }
+  throw new Error('Notion ' + code + ': ' + res.getContentText().slice(0, 180));
+}

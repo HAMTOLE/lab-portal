@@ -1,0 +1,263 @@
+/**
+ * 연구실 연구비·증빙 통합 포털 — Cloudflare Worker
+ * ------------------------------------------------------------------
+ * KV 바인딩   : LAB_PORTAL_KV   (Namespace 하나 만들고 이름 그대로 바인딩)
+ * 환경 변수   : GAS_WEBHOOK_URL (필수 · Apps Script 웹앱 URL)
+ *              WEBHOOK_SECRET  (선택 · Apps Script SECRET 과 같은 값)
+ *              ALLOWED_ORIGIN  (선택 · 기본 '*' / 예: https://hamtole.github.io)
+ *
+ * API
+ *   GET  /api/state          포털 상태 읽기 (공개)
+ *   POST /api/state          포털 상태 저장 (관리자 PIN 필요)
+ *   POST /api/login          학생 이름+PIN 확인
+ *   POST /api/admin-login    관리자 PIN 확인
+ *   POST /api/submit         학생 신청 접수 → 지메일·노션 전달
+ *   POST /api/receipt        출장 후 증빙 후첨 → 지메일·노션 전달
+ *   POST /api/admin/settle   관리자 확정/승인/반려/삭제 (잔액은 앱에서 계산)
+ */
+
+const STATE_KEY = 'portal-state';
+const DEFAULT_MAIL_TO = 'mynamebiya@gmail.com';
+
+function corsHeaders(env) {
+  return {
+    'Access-Control-Allow-Origin': (env && env.ALLOWED_ORIGIN) || '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400'
+  };
+}
+
+function json(body, status, env) {
+  return new Response(JSON.stringify(body), {
+    status: status || 200,
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, corsHeaders(env))
+  });
+}
+
+async function loadState(env) {
+  const raw = await env.LAB_PORTAL_KV.get(STATE_KEY);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+async function saveState(env, state) {
+  state.updatedAt = new Date().toISOString();
+  await env.LAB_PORTAL_KV.put(STATE_KEY, JSON.stringify(state));
+  return state;
+}
+
+function findStudent(state, studentId) {
+  return (state.students || []).find(function (s) { return s.id === studentId || s.name === studentId; }) || null;
+}
+
+function adminOk(state, pin) {
+  const expected = (state && state.config && state.config.adminPin) || '0000';
+  return String(pin || '') === String(expected);
+}
+
+function studentOk(state, studentId, pin) {
+  const s = findStudent(state, studentId);
+  if (!s) return null;
+  return String(pin || '') === String(s.pin) ? s : null;
+}
+
+function projectOf(state, id) {
+  return (state.projects || []).find(function (p) { return p.id === id; }) || null;
+}
+
+function labOf(state, id) {
+  return (state.labs || []).find(function (l) { return l.id === id; }) || { id: id, name: id };
+}
+
+function stripBigReceipt(state) {
+  // KV 용량/응답 크기를 줄이기 위해 상태 응답에서는 첨부 원본을 뺀다.
+  const copy = JSON.parse(JSON.stringify(state));
+  (copy.requests || []).forEach(function (r) {
+    if (r.receipt && r.receipt.dataUrl) {
+      r.receipt = Object.assign({}, r.receipt, { dataUrl: null, stored: true });
+    }
+  });
+  return copy;
+}
+
+async function notifyGas(env, payload) {
+  if (!env.GAS_WEBHOOK_URL) {
+    return { mail: 'skipped', notion: 'skipped', reason: 'GAS_WEBHOOK_URL 미설정' };
+  }
+  try {
+    const res = await fetch(env.GAS_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Apps Script 는 text/plain 을 그대로 받는다
+      body: JSON.stringify(Object.assign({}, payload, { secret: env.WEBHOOK_SECRET || '' })),
+      redirect: 'follow'
+    });
+    const text = await res.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch (e) { data = { raw: text.slice(0, 300) }; }
+    if (data && data.ok === false) {
+      return { mail: 'failed', notion: 'failed', reason: data.error || 'Apps Script 오류' };
+    }
+    return { mail: data.mail || 'unknown', notion: data.notion || 'unknown', reason: data.reason || '' };
+  } catch (e) {
+    return { mail: 'failed', notion: 'failed', reason: String(e && e.message ? e.message : e) };
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders(env) });
+    }
+
+    // 상태 읽기
+    if (path === '/api/state' && request.method === 'GET') {
+      const state = await loadState(env);
+      return json({ ok: true, state: state ? stripBigReceipt(state) : null }, 200, env);
+    }
+
+    if (path === '/api/state' && request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 필요합니다' }, 400, env); }
+      const state = await loadState(env);
+      const pin = body.adminPin || (state && state.config && state.config.adminPin);
+      if (state && !adminOk(state, pin)) return json({ ok: false, error: '관리자 PIN이 맞지 않습니다' }, 401, env);
+      if (!body.state || !body.state.projects) return json({ ok: false, error: 'state.projects 가 필요합니다' }, 400, env);
+      // 첨부 원본은 기존 상태에 있던 것을 유지 (상태 저장 시 dataUrl 을 지우는 경우 대비)
+      if (state) {
+        (body.state.requests || []).forEach(function (r) {
+          if (r.receipt && !r.receipt.dataUrl) {
+            const old = (state.requests || []).find(function (x) { return x.id === r.id; });
+            if (old && old.receipt && old.receipt.dataUrl) r.receipt.dataUrl = old.receipt.dataUrl;
+          }
+        });
+      }
+      const saved = await saveState(env, body.state);
+      return json({ ok: true, state: stripBigReceipt(saved) }, 200, env);
+    }
+
+    if (path === '/api/login' && request.method === 'POST') {
+      let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 필요합니다' }, 400, env); }
+      const state = await loadState(env);
+      if (!state) return json({ ok: false, error: '포털 상태가 아직 Worker에 없습니다' }, 409, env);
+      const s = studentOk(state, body.studentId, body.pin);
+      if (!s) return json({ ok: false, error: '이름 또는 PIN이 맞지 않습니다' }, 401, env);
+      return json({ ok: true, student: { id: s.id, name: s.name, lab: s.lab } }, 200, env);
+    }
+
+    if (path === '/api/admin-login' && request.method === 'POST') {
+      let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 필요합니다' }, 400, env); }
+      const state = await loadState(env);
+      if (!state) return json({ ok: false, error: '포털 상태가 아직 Worker에 없습니다' }, 409, env);
+      if (!adminOk(state, body.pin)) return json({ ok: false, error: '관리자 PIN이 맞지 않습니다' }, 401, env);
+      return json({ ok: true }, 200, env);
+    }
+
+    if ((path === '/api/submit' || path === '/api/receipt') && request.method === 'POST') {
+      let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 필요합니다' }, 400, env); }
+      const state = await loadState(env);
+      if (!state) return json({ ok: false, error: '포털 상태가 아직 Worker에 없습니다. 관리자 화면에서 상태를 먼저 업로드하세요.' }, 409, env);
+      const stu = studentOk(state, body.studentId, body.pin);
+      if (!stu) return json({ ok: false, error: '이름 또는 PIN이 맞지 않습니다' }, 401, env);
+
+      if (path === '/api/submit') {
+        const req = body.request || {};
+        if (!req.id) return json({ ok: false, error: 'request.id 가 필요합니다' }, 400, env);
+        if (!req.projectId || !projectOf(state, req.projectId)) return json({ ok: false, error: '과제를 찾을 수 없습니다' }, 400, env);
+        if ((stu.projects || []).indexOf(req.projectId) < 0) return json({ ok: false, error: '배정되지 않은 과제입니다' }, 403, env);
+        req.studentId = stu.id;          // 신원은 서버 기준으로 고정
+        req.studentName = stu.name;
+        req.status = '대기';
+        if (req.type === 'travel') { req.amount = null; }  // 출장비는 금액 없이 접수
+        state.requests = state.requests || [];
+        state.requests.unshift(req);
+        const project = projectOf(state, req.projectId);
+        const delivery = await notifyGas(env, {
+          type: 'submit',
+          request: req,
+          student: { id: stu.id, name: stu.name, lab: stu.lab, labName: labOf(state, stu.lab).name },
+          project: project,
+          portalUrl: body.portalUrl || '',
+          mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
+        });
+        req.delivery = delivery;
+        await saveState(env, state);
+        return json({ ok: true, state: stripBigReceipt(state), request: req, delivery: delivery }, 200, env);
+      }
+
+      // 증빙 후첨
+      const r = (state.requests || []).find(function (x) { return x.id === body.requestId; });
+      if (!r) return json({ ok: false, error: '신청 건을 찾을 수 없습니다' }, 404, env);
+      if (r.studentId !== stu.id) return json({ ok: false, error: '본인 신청 건만 증빙을 추가할 수 있습니다' }, 403, env);
+      if (!body.receipt || !body.receipt.name) return json({ ok: false, error: 'receipt.name 이 필요합니다' }, 400, env);
+      r.receipt = Object.assign({ at: new Date().toISOString() }, body.receipt);
+      const project = projectOf(state, r.projectId);
+      const delivery = await notifyGas(env, {
+        type: 'receipt',
+        request: r,
+        student: { id: stu.id, name: stu.name, lab: stu.lab, labName: labOf(state, stu.lab).name },
+        project: project,
+        portalUrl: body.portalUrl || '',
+        mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
+      });
+      await saveState(env, state);
+      return json({ ok: true, state: stripBigReceipt(state), delivery: delivery }, 200, env);
+    }
+
+    if (path === '/api/admin/settle' && request.method === 'POST') {
+      let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 필요합니다' }, 400, env); }
+      const state = await loadState(env);
+      if (!state) return json({ ok: false, error: '포털 상태가 아직 Worker에 없습니다' }, 409, env);
+      if (!adminOk(state, body.adminPin)) return json({ ok: false, error: '관리자 PIN이 맞지 않습니다' }, 401, env);
+
+      const idx = (state.requests || []).findIndex(function (x) { return x.id === body.requestId; });
+      if (idx < 0) return json({ ok: false, error: '신청 건을 찾을 수 없습니다' }, 404, env);
+      const r = state.requests[idx];
+      const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+      if (body.action === 'settle') {
+        const amount = Number(body.amount || 0);
+        if (!amount) return json({ ok: false, error: '정산 금액이 필요합니다' }, 400, env);
+        r.amount = amount;
+        if (body.category) r.category = body.category;
+        r.status = '확정';
+        r.settledAt = now;
+      } else if (body.action === 'approve') {
+        if (!r.amount) return json({ ok: false, error: '금액이 없는 건은 승인할 수 없습니다' }, 400, env);
+        r.status = '승인';
+        r.settledAt = now;
+      } else if (body.action === 'reject') {
+        r.status = '반려';
+        r.settledAt = now;
+      } else if (body.action === 'delete') {
+        state.requests.splice(idx, 1);
+      } else {
+        return json({ ok: false, error: '알 수 없는 action 입니다' }, 400, env);
+      }
+
+      await saveState(env, state);
+
+      // 정산 결과도 노션·메일로 알린다 (출장 확정/승인만)
+      if (body.action === 'settle' || body.action === 'approve') {
+        await notifyGas(env, {
+          type: 'settled',
+          request: r,
+          student: { id: r.studentId, name: r.studentName || (findStudent(state, r.studentId) || {}).name || '' },
+          project: projectOf(state, r.projectId),
+          portalUrl: body.portalUrl || '',
+          mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
+        });
+      }
+      return json({ ok: true, state: stripBigReceipt(state) }, 200, env);
+    }
+
+    if (path === '/' || path === '/health') {
+      return json({ ok: true, service: 'lab-portal-worker', state: !!(await loadState(env)) }, 200, env);
+    }
+
+    return json({ ok: false, error: '알 수 없는 경로입니다: ' + path }, 404, env);
+  }
+};
