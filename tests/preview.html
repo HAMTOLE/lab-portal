@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<!-- 개발용 확인 페이지: 지정한 폭/높이로 포털을 iframe 에 띄워 레이아웃을 점검한다.
+     예) preview.html?w=390&h=844&role=student  /  preview.html?w=1280&h=800&role=admin -->
+<meta charset="utf-8" />
+<title>포털 레이아웃 확인</title>
+<style>
+  html,body{margin:0;background:#1b2433;font-family:-apple-system,"Malgun Gothic",sans-serif;color:#cbd8ea}
+  .bar{display:flex;gap:10px;align-items:center;padding:10px 14px;font-size:12px}
+  .bar b{color:#fff}
+  .frame-wrap{padding:0 14px 14px}
+  iframe{border:0;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<div class="bar"><b>포털 레이아웃 확인</b><span id="meta"></span></div>
+<div class="frame-wrap"><iframe id="f"></iframe></div>
+<script>
+  var q = new URLSearchParams(location.search);
+  var w = parseInt(q.get('w') || '1280', 10);
+  var h = parseInt(q.get('h') || '800', 10);
+  var role = q.get('role') || 'student';
+  document.getElementById('meta').textContent = w + '×' + h + ' · ' + role;
+
+  // 같은 출처의 iframe 과 sessionStorage 를 공유하므로, 미리 세션을 심어 로그인 화면을 건너뛴다.
+  try {
+    if (role === 'admin') sessionStorage.setItem('lab-portal-session-v3', JSON.stringify({ role: 'admin', pin: '0000', at: Date.now() }));
+    else sessionStorage.setItem('lab-portal-session-v3', JSON.stringify({ role: 'student', studentId: 's1', pin: '1234', at: Date.now() }));
+  } catch (e) {}
+
+  var f = document.getElementById('f');
+  f.width = w; f.height = h;
+  f.src = '../index.html?preview=' + w + '-' + role;
+</script>
+</body>
+</html>
