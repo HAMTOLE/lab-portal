@@ -116,7 +116,11 @@
   r = await call('/api/receipt', { studentId: 's2', pin: '5678', requestId: 'c1', receipt: { name: 'other.pdf', mime: 'application/pdf' } });
   ok('타인 건 증빙 교체 거부(403)', r.status === 403, 'status=' + r.status + ' error=' + (r.data && r.data.error));
 
-  // 13) 승인(정산 완료) 건은 증빙 교체 거부 (409)
+  // 13) 금액 확정(확정) 건은 증빙 교체 허용, 승인(정산 완료)·반려 건은 거부 (409)
+  r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'c1', action: 'settle', amount: 50000, category: '연구재료비' });
+  ok('금액 확정 처리', r.status === 200 && r.data.state.requests.find(x => x.id === 'c1').status === '확정');
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'c1', receipt: { name: 'settled.pdf', mime: 'application/pdf' } });
+  ok('확정 건 증빙 교체 허용', r.status === 200 && r.data.replaced === true, 'status=' + r.status);
   r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'c1', action: 'approve' });
   ok('승인 처리', r.status === 200 && r.data.state.requests.find(x => x.id === 'c1').status === '승인');
   r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'c1', receipt: { name: 'third.pdf', mime: 'application/pdf' } });
