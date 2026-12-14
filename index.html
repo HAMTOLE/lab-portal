@@ -591,9 +591,9 @@ function viewStudent(stu){
     +       (ui.draft.type === 'travel' ? '<span class="travel-note">출장비는 금액 입력 없음 · 다녀와서 정산</span>' : '') + '</div>'
     +     '<div class="req-pills">'
     +       reqPill('travel', '출장비 (신청)')
-    +       + reqPill('재료비·구매', '재료비·구매')
-    +       + reqPill('분석료', '분석료')
-    +       + reqPill('회의비', '회의비')
+    +       reqPill('재료비·구매', '재료비·구매')
+    +       reqPill('분석료', '분석료')
+    +       reqPill('회의비', '회의비')
     +     '</div>'
     +     claimForm(p, stats)
     +   '</div>'
