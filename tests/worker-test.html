@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<!-- Cloudflare Worker 로직 점검용 페이지: KV 를 메모리로 흉내내고 worker.js 핸들러를 그대로 호출한다. -->
+<meta charset="utf-8" />
+<title>worker.js 점검</title>
+<style>body{font-family:ui-monospace,monospace;font-size:12px;padding:14px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+  const log = [];
+  const ok = (name, cond, extra) => log.push((cond ? 'PASS ' : 'FAIL ') + name + (extra ? ' :: ' + extra : ''));
+
+  const store = new Map();
+  const env = {
+    LAB_PORTAL_KV: {
+      get: async (k) => (store.has(k) ? store.get(k) : null),
+      put: async (k, v) => { store.set(k, v); }
+    },
+    GAS_WEBHOOK_URL: '',
+    WEBHOOK_SECRET: ''
+  };
+
+  const call = async (path, body, method) => {
+    const res = await worker.fetch(new Request('https://x.workers.dev' + path, {
+      method: method || (body ? 'POST' : 'GET'),
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    }), env);
+    return { status: res.status, data: await res.json() };
+  };
+
+  let worker;
+  try {
+    worker = (await import('../worker.js')).default;
+    ok('worker.js 모듈 로드', typeof worker.fetch === 'function');
+  } catch (e) {
+    document.getElementById('out').textContent = 'FAIL import: ' + e;
+    throw e;
+  }
+
+  const seed = {
+    version: 3,
+    config: { adminPin: '0000', mailTo: 'mynamebiya@gmail.com', regUrl: '' },
+    labs: [{ id: 'SMPL', name: 'SMPL' }, { id: 'AEML', name: 'AEML' }],
+    projects: [
+      { id: 'p1', name: '테스트 과제', lab: 'SMPL', agency: 'NRF', number: 'N-1', start: '2026-03-01', end: '2027-02-28',
+        budgets: [{ category: '연구재료비', planned: 1000000, prior: 0 }] }
+    ],
+    students: [{ id: 's1', name: '김예슬', lab: 'SMPL', pin: '1234', projects: ['p1'] }],
+    requests: []
+  };
+
+  // 1) 비어 있는 상태
+  let r = await call('/api/state');
+  ok('GET /api/state (빈 상태)', r.status === 200 && r.data.ok === true && r.data.state === null, 'status=' + r.status);
+
+  // 2) 상태 저장 (관리자 PIN 없이 최초 1회)
+  r = await call('/api/state', { state: seed });
+  ok('POST /api/state 최초 저장', r.status === 200 && r.data.state && r.data.state.projects.length === 1, 'status=' + r.status);
+
+  // 3) 잘못된 관리자 PIN 은 거부
+  r = await call('/api/state', { adminPin: '9999', state: seed });
+  ok('POST /api/state 잘못된 PIN 거부', r.status === 401, 'status=' + r.status);
+
+  // 4) 로그인
+  r = await call('/api/login', { studentId: 's1', pin: '1234' });
+  ok('POST /api/login 성공', r.status === 200 && r.data.student.name === '김예슬');
+  r = await call('/api/login', { studentId: 's1', pin: '0000' });
+  ok('POST /api/login 잘못된 PIN 거부', r.status === 401);
+
+  // 5) 출장 신청 — 금액 없이, 증빙 없이
+  const travel = { id: 't1', date: '2026-12-14', studentId: 's1', projectId: 'p1', type: 'travel',
+    category: '연구활동비', place: '대전 KAIST', purpose: '측정', startDate: '2026-12-16', endDate: '2026-12-18',
+    amount: 185000, status: '승인', receipt: null };
+  r = await call('/api/submit', { studentId: 's1', pin: '1234', request: travel });
+  const saved = r.data.request || {};
+  ok('POST /api/submit 출장 접수', r.status === 200 && r.data.state.requests.length === 1);
+  ok('출장 신청은 금액이 무시되고 대기 상태', saved.amount === null && saved.status === '대기', 'amount=' + saved.amount + ' status=' + saved.status);
+  ok('신청자 이름은 서버가 채움', saved.studentName === '김예슬');
+
+  // 6) 배정되지 않은 과제 거부
+  r = await call('/api/submit', { studentId: 's1', pin: '1234', request: { id: 't2', projectId: 'nope', type: 'claim', amount: 1000 } });
+  ok('배정되지 않은 과제 거부', r.status === 400 || r.status === 403, 'status=' + r.status);
+
+  // 7) 증빙 후첨
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 't1', receipt: { name: 'r.pdf', mime: 'application/pdf', dataUrl: 'data:application/pdf;base64,AAA' } });
+  ok('POST /api/receipt 후첨', r.status === 200 && r.data.state.requests[0].receipt.name === 'r.pdf');
+
+  // 8) 관리자 정산 확정
+  r = await call('/api/admin/settle', { adminPin: '0000', requestId: 't1', action: 'settle', amount: 185000, category: '연구활동비' });
+  const settled = r.data.state && r.data.state.requests[0];
+  ok('POST /api/admin/settle 금액 확정', r.status === 200 && settled.amount === 185000 && settled.status === '확정' && settled.category === '연구활동비');
+
+  // 9) 잘못된 관리자 PIN 으로 정산 거부
+  r = await call('/api/admin/settle', { adminPin: '1111', requestId: 't1', action: 'approve' });
+  ok('정산 잘못된 PIN 거부', r.status === 401);
+
+  // 10) 반려 / 삭제
+  r = await call('/api/admin/settle', { adminPin: '0000', requestId: 't1', action: 'reject' });
+  ok('반려 처리', r.data.state.requests[0].status === '반려');
+  r = await call('/api/admin/settle', { adminPin: '0000', requestId: 't1', action: 'delete' });
+  ok('삭제 처리', r.data.state.requests.length === 0);
+
+  // 11) CORS preflight
+  const pre = await worker.fetch(new Request('https://x.workers.dev/api/state', { method: 'OPTIONS' }), env);
+  ok('OPTIONS preflight 204 + CORS', pre.status === 204 && pre.headers.get('Access-Control-Allow-Origin') === '*');
+
+  // 12) 알 수 없는 경로
+  r = await call('/api/nope', {});
+  ok('알 수 없는 경로 404', r.status === 404);
+
+  const passed = log.filter(x => x.startsWith('PASS')).length;
+  const failed = log.filter(x => x.startsWith('FAIL')).length;
+  document.getElementById('out').textContent = 'RESULT ' + passed + ' passed, ' + failed + ' failed\n\n' + log.join('\n');
+  window.__workerTest = { passed, failed, log };
+</script>
+</body>
+</html>
