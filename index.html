@@ -1283,8 +1283,11 @@ function previewReceipt(id){
   if(!r || !r.receipt){ toast('첨부된 증빙이 없습니다', 'err'); return; }
   const rec = r.receipt;
   if(!rec.dataUrl){
+    const delivered = !!(rec.stored || mode === 'worker');
     openModal('<div class="modal-card"><h3>' + esc(rec.name || '증빙') + '</h3>'
-      + '<p>샘플 데이터라 실제 파일은 없습니다. 실제 신청부터는 업로드한 영수증·PDF가 여기에 표시됩니다.</p>'
+      + '<p>' + (delivered
+          ? '이 증빙은 ' + esc((S.config && S.config.mailTo) || '지메일') + ' 로 전달되어 보관 중입니다. 원본 파일은 지메일에서 확인하세요.'
+          : '샘플 데이터라 실제 파일은 없습니다. 실제 신청부터는 업로드한 영수증·PDF가 여기에 표시됩니다.') + '</p>'
       + '<button class="btn btn-primary btn-block" data-action="close-modal">닫기</button></div>');
     return;
   }
