@@ -106,7 +106,8 @@
   .budget-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
   .budget-card{border:1px solid var(--line);border-radius:12px;padding:14px 15px 13px;background:#fff}
   .budget-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-  .budget-name{font-size:12.5px;font-weight:750;color:var(--ink2);letter-spacing:-.01em}
+  .budget-card{min-width:0}
+  .budget-name{font-size:12.5px;font-weight:750;color:var(--ink2);letter-spacing:-.01em;word-break:keep-all;line-height:1.3}
   .budget-remain{font-size:16px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
   .budget-remain small{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:2px}
   .budget-meta{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);margin:9px 0 7px}
@@ -233,12 +234,15 @@
     .topbar-inner{padding:12px 0 13px;gap:10px}
     .brand-title{font-size:17px}
     .brand-sub{font-size:11.5px}
-    .top-actions{width:100%}
-    .top-actions .btn{padding:8px 11px;font-size:12.5px}
-    .user-chip{flex:1;justify-content:center}
+    .top-actions{width:100%;gap:6px}
+    .top-actions .btn{padding:8px 10px;font-size:12.5px;flex:0 1 auto}
+    .user-chip{flex:1 1 100%;justify-content:center}
     .card{padding:15px 14px;border-radius:12px}
     .budget-grid{grid-template-columns:1fr 1fr;gap:10px}
-    .budget-remain{font-size:14.5px}
+    .budget-top{flex-direction:column;gap:3px;align-items:flex-start}
+    .budget-remain{font-size:15px}
+    .budget-meta{font-size:11px;margin:7px 0 6px;gap:4px}
+    .budget-foot{font-size:10px}
     .form-grid{grid-template-columns:1fr}
     .req-meta{grid-template-columns:1fr}
     .req-controls .field{flex:1 1 100%}
