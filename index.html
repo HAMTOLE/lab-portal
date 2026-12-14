@@ -793,7 +793,9 @@ function viewStudent(stu){
     +   '</div>'
     +   '<div class="infobar">'
     +     '<span>' + labBadge(p.lab) + '</span>'
-    +     '<span><span class="k">지원기관</span>' + esc(p.agency) + '</span>'
+    +     (p.agency ? '<span><span class="k">지원기관</span>' + esc(p.agency) + '</span>' : '')
+    +     (p.leadOrg ? '<span><span class="k">주관기관</span>' + esc(p.leadOrg) + '</span>' : '')
+    +     (p.pi ? '<span><span class="k">책임자명</span>' + esc(p.pi) + '</span>' : '')
     +     '<span><span class="k">과제번호</span>' + esc(p.number) + '</span>'
     +     '<span><span class="k">사업기간</span>' + dot(p.start) + ' ~ ' + dot(p.end) + '</span>'
     +     '<span style="margin-left:auto"><span class="k">과제 잔액</span><b>' + won(totalPlanned - totalUsed) + '원</b></span>'
@@ -1160,7 +1162,9 @@ function adminSettings(labId){
     +   '<div class="proj-grid">'
     +     '<div class="field"><label>과제명</label><input id="np-name" placeholder="예) 가속기 인터랙션 (2027)" /></div>'
     +     '<div class="field"><label>소속 연구실</label><select id="np-lab">' + labOptions + '</select></div>'
+    +     '<div class="field"><label>책임자명</label><input id="np-pi" placeholder="예) 김종웅" /></div>'
     +     '<div class="field"><label>지원기관</label><input id="np-agency" placeholder="한국연구재단" /></div>'
+    +     '<div class="field"><label>주관기관</label><input id="np-leadOrg" placeholder="예) 세종대학교산학협력단" /></div>'
     +     '<div class="field"><label>과제번호</label><input id="np-number" placeholder="NRF-2027-0000" /></div>'
     +     '<div class="field span2"><label>사업기간</label><div style="display:flex;gap:8px;align-items:center">'
     +       '<input type="date" id="np-start" /><span class="muted">~</span><input type="date" id="np-end" /></div></div>'
@@ -1268,7 +1272,9 @@ function projEditor(p){
     + '<div class="proj-grid" data-project="' + esc(p.id) + '">'
     +   '<div class="field span2"><label>과제명</label><input data-pfield="name" value="' + esc(p.name) + '" /></div>'
     +   '<div class="field"><label>소속 연구실</label><select data-pfield="lab">' + labOptions + '</select></div>'
+    +   '<div class="field"><label>책임자명</label><input data-pfield="pi" value="' + esc(p.pi || '') + '" placeholder="예) 김종웅" /></div>'
     +   '<div class="field"><label>지원기관</label><input data-pfield="agency" value="' + esc(p.agency) + '" /></div>'
+    +   '<div class="field"><label>주관기관</label><input data-pfield="leadOrg" value="' + esc(p.leadOrg || '') + '" placeholder="예) 한국연구재단" /></div>'
     +   '<div class="field"><label>과제번호</label><input data-pfield="number" value="' + esc(p.number) + '" /></div>'
     +   '<div class="field"><label>사업기간</label><div style="display:flex;gap:6px;align-items:center">'
     +     '<input type="date" data-pfield="start" value="' + esc(p.start) + '" /><span class="muted">~</span>'
@@ -1697,7 +1703,10 @@ async function persistAdmin(){
       const res = await api('/api/state', { adminPin: session.pin, state: S });
       if(res.state) S = res.state;
       ui.backendMsg = '동기화 ' + nowStr();
-    } catch(e){ ui.backendMsg = '동기화 실패: ' + e.message; }
+    } catch(e){
+      ui.backendMsg = '동기화 실패: ' + e.message;
+      toast('서버 저장 실패: ' + e.message, 'err');
+    }
   }
 }
 
@@ -1789,6 +1798,8 @@ async function addProject(){
     name,
     lab: document.getElementById('np-lab').value || 'SMPL',
     agency: (document.getElementById('np-agency').value || '').trim() || '미지정',
+    leadOrg: (document.getElementById('np-leadOrg').value || '').trim(),
+    pi: (document.getElementById('np-pi').value || '').trim(),
     number: (document.getElementById('np-number').value || '').trim() || '—',
     start: document.getElementById('np-start').value || '',
     end: document.getElementById('np-end').value || '',
