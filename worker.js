@@ -12,7 +12,7 @@
  *   POST /api/login          학생 이름+PIN 확인
  *   POST /api/admin-login    관리자 PIN 확인
  *   POST /api/submit         학생 신청 접수 → 지메일·노션 전달
- *   POST /api/receipt        출장 후 증빙 후첨 → 지메일·노션 전달
+ *   POST /api/receipt        출장 후 증빙 후첨·교체 → 지메일·노션 전달 (본인 건 · 정산 전만)
  *   POST /api/admin/settle   관리자 확정/승인/반려/삭제 (잔액은 앱에서 계산)
  */
 
@@ -188,15 +188,20 @@ export default {
         return json({ ok: true, state: stripBigReceipt(state), request: req, delivery: delivery }, 200, env);
       }
 
-      // 증빙 후첨
+      // 증빙 후첨 / 교체 — 본인 신청 건이고 아직 정산 전(대기·확정)일 때만 허용
       const r = (state.requests || []).find(function (x) { return x.id === body.requestId; });
       if (!r) return json({ ok: false, error: '신청 건을 찾을 수 없습니다' }, 404, env);
       if (r.studentId !== stu.id) return json({ ok: false, error: '본인 신청 건만 증빙을 추가할 수 있습니다' }, 403, env);
+      if (r.status === '승인' || r.status === '반려') {
+        return json({ ok: false, error: '정산이 완료되었거나 반려된 건은 증빙을 수정할 수 없습니다' }, 409, env);
+      }
       if (!body.receipt || !body.receipt.name) return json({ ok: false, error: 'receipt.name 이 필요합니다' }, 400, env);
+      const replaced = !!(r.receipt && (r.receipt.name || r.receipt.dataUrl));
       r.receipt = Object.assign({ at: new Date().toISOString() }, body.receipt);
       const project = projectOf(state, r.projectId);
       const delivery = await notifyGas(env, {
         type: 'receipt',
+        replaced: replaced,
         request: r,
         student: { id: stu.id, name: stu.name, lab: stu.lab, labName: labOf(state, stu.lab).name },
         project: project,
@@ -204,7 +209,7 @@ export default {
         mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
       });
       await saveState(env, state);
-      return json({ ok: true, state: stripBigReceipt(state), delivery: delivery }, 200, env);
+      return json({ ok: true, replaced: replaced, state: stripBigReceipt(state), delivery: delivery }, 200, env);
     }
 
     if (path === '/api/admin/settle' && request.method === 'POST') {

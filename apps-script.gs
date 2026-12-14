@@ -50,10 +50,11 @@ function doPost(e) {
     var stu = body.student || {};
     var proj = body.project || {};
     var mailTo = p_('MAIL_TO', DEFAULT_MAIL_TO);
+    var replaced = body.replaced === true;   // 이미 증빙이 있던 건의 교체인지
 
     // 1) 지메일 발송
     try {
-      out.mail = sendMail_(type, req, stu, proj, mailTo);
+      out.mail = sendMail_(type, req, stu, proj, mailTo, replaced);
     } catch (err) {
       out.mail = 'failed';
       out.reason += 'mail: ' + err + ' ';
@@ -61,7 +62,7 @@ function doPost(e) {
 
     // 2) 노션 오늘 할 일 추가 (신청 접수와 증빙 후첨만)
     try {
-      out.notion = addNotionTodo_(type, req, stu, proj);
+      out.notion = addNotionTodo_(type, req, stu, proj, replaced);
     } catch (err) {
       out.notion = 'failed';
       out.reason += 'notion: ' + err + ' ';
@@ -87,18 +88,25 @@ function travelSpan_(r) {
   return (r.startDate || '') + ' ~ ' + (r.endDate || '');
 }
 
-function subjectFor_(type, req, stu, proj) {
+function subjectFor_(type, req, stu, proj, replaced) {
   var name = stu.name || req.studentName || '학생';
   var project = proj.name || '과제';
-  if (type === 'receipt') return '[연구비 증빙] ' + name + ' 출장 증빙 후첨 — ' + project;
+  if (type === 'receipt') {
+    return replaced
+      ? '[연구비 증빙 교체] ' + name + ' 증빙 교체 — ' + project
+      : '[연구비 증빙] ' + name + ' 증빙 후첨 — ' + project;
+  }
   if (type === 'settled') return '[연구비 정산] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount) + ' 확정 — ' + project;
   if (req.type === 'travel') return '[연구비 출장신청] ' + name + ' ' + (req.place || '') + ' (' + travelSpan_(req) + ')';
   return '[연구비 청구] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount);
 }
 
-function bodyFor_(type, req, stu, proj, mailTo) {
+function bodyFor_(type, req, stu, proj, mailTo, replaced) {
   var L = [];
-  L.push('■ 구분: ' + (type === 'receipt' ? '출장 후 증빙 후첨' : type === 'settled' ? '정산 금액 확정' : (req.type === 'travel' ? '출장비 신청' : '청구')));
+  var kind = type === 'receipt'
+    ? (replaced ? '증빙 교체 (정산 전 수정)' : '증빙 후첨')
+    : (type === 'settled' ? '정산 금액 확정' : (req.type === 'travel' ? '출장비 신청' : '청구'));
+  L.push('■ 구분: ' + kind);
   L.push('■ 신청자: ' + (stu.name || req.studentName || '-') + ' (' + (stu.labName || stu.lab || 'SMPL') + ')');
   L.push('■ 과제: ' + (proj.name || '-') + ' / ' + (proj.number || '-') + (proj.agency ? ' / ' + proj.agency : ''));
   if (req.type === 'travel') {
@@ -122,9 +130,9 @@ function bodyFor_(type, req, stu, proj, mailTo) {
   return L.join('\n');
 }
 
-function sendMail_(type, req, stu, proj, mailTo) {
-  var subject = subjectFor_(type, req, stu, proj);
-  var body = bodyFor_(type, req, stu, proj, mailTo);
+function sendMail_(type, req, stu, proj, mailTo, replaced) {
+  var subject = subjectFor_(type, req, stu, proj, replaced);
+  var body = bodyFor_(type, req, stu, proj, mailTo, replaced);
   var options = { name: '연구실 연구비 포털' };
 
   var rec = req.receipt;
@@ -143,7 +151,7 @@ function sendMail_(type, req, stu, proj, mailTo) {
 }
 
 /* ---------------------------- 노션 연동 ---------------------------- */
-function addNotionTodo_(type, req, stu, proj) {
+function addNotionTodo_(type, req, stu, proj, replaced) {
   var token = p_('NOTION_TOKEN', '');
   if (!token) return 'skipped';
 
@@ -153,7 +161,9 @@ function addNotionTodo_(type, req, stu, proj) {
   var title;
 
   if (type === 'receipt') {
-    title = '[연구비] ' + name + ' 출장 증빙 확인 — ' + project + ' (' + travelSpan_(req) + ')';
+    title = replaced
+      ? '[연구비] ' + name + ' 증빙 교체 확인 — ' + project + ' (' + (req.category || '증빙') + ')'
+      : '[연구비] ' + name + ' 증빙 후첨 확인 — ' + project + ' (' + (req.category || '증빙') + ')';
   } else if (type === 'settled') {
     title = '[연구비] ' + name + ' ' + (req.category || '') + ' ' + won_(req.amount) + ' 정산 확정 — ' + project;
   } else if (req.type === 'travel') {

@@ -461,7 +461,11 @@ async function api(path, body){
   });
   let data = null;
   try { data = await res.json(); } catch(e){ throw new Error('응답을 해석할 수 없습니다 (HTTP ' + res.status + ')'); }
-  if(!res.ok || data.ok === false) throw new Error((data && data.error) || ('HTTP ' + res.status));
+  if(!res.ok || data.ok === false){
+    const err = new Error((data && data.error) || ('HTTP ' + res.status));
+    err.status = res.status;          // 403·409 같은 서버 거부를 화면에서 구분하기 위해
+    throw err;
+  }
   return data;
 }
 
@@ -718,15 +722,17 @@ function reqRow(r, viewer){
   else if(r.status === '승인') state += '<span class="tag tag-ok">정산 완료</span>';
   else if(r.status === '반려') state += '<span class="tag tag-no">반려</span>';
 
+  /* 증빙 추가·교체는 ‘본인 신청 건’ 이면서 정산 전(대기·확정)일 때만 열어 준다.
+     다른 학생 건이나 승인(정산 완료)·반려 건은 미리보기 배지만 보인다. */
+  const isMine = !!(session && session.role === 'student' && session.studentId === r.studentId);
+  const canEditReceipt = isMine && (r.status === '대기' || r.status === '확정');
+
   if(r.receipt){
     state += '<span class="tag tag-file" style="cursor:pointer" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙 첨부</span>';
-  } else if(isTravel){
-    const canAdd = (r.status === '대기' || r.status === '확정');
-    state += canAdd
-      ? '<span class="tag tag-missing">증빙 대기</span><button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '">+증빙 추가</button>'
-      : '<span class="tag tag-missing">증빙 없음</span>';
+    if(canEditReceipt) state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" title="정산 완료 전까지 증빙 파일을 바꿀 수 있습니다">증빙 교체</button>';
   } else {
-    state += '<span class="tag tag-missing">미첨부</span>';
+    state += '<span class="tag tag-missing">' + (isTravel ? (canEditReceipt ? '증빙 대기' : '증빙 없음') : '미첨부') + '</span>';
+    if(canEditReceipt) state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '">+증빙 추가</button>';
   }
 
   const canOpenProject = viewer && (viewer.projects || []).indexOf(r.projectId) >= 0;
@@ -1236,6 +1242,12 @@ async function submitRequest(){
 async function attachReceipt(id, file){
   const r = (S.requests || []).find(x => x.id === id);
   if(!r){ toast('신청 건을 찾을 수 없습니다', 'err'); return; }
+  const mine = !!(session && session.role === 'student' && session.studentId === r.studentId);
+  if(!mine || (r.status !== '대기' && r.status !== '확정')){
+    toast('본인 신청 건만, 정산 완료 전에만 증빙을 올릴 수 있습니다', 'err');
+    return;
+  }
+  const hadReceipt = !!(r.receipt && (r.receipt.name || r.receipt.dataUrl));
   try {
     const dataUrl = await readAsDataUrl(file);
     const receipt = { name: file.name, mime: file.type || 'application/octet-stream', dataUrl, size: file.size, at: nowStr() };
@@ -1245,14 +1257,24 @@ async function attachReceipt(id, file){
         const res = await api('/api/receipt', { studentId: r.studentId, pin: session.pin, requestId: id, receipt });
         if(res.state) S = res.state; else r.receipt = receipt;
       } catch(err){
+        if(err.status === 400 || err.status === 401 || err.status === 403 || err.status === 409){
+          // 서버가 거부한 건은 이 브라우저에도 저장하지 않는다
+          render();
+          toast(err.message || '증빙을 저장하지 못했습니다', 'err');
+          return;
+        }
         r.receipt = receipt;
-        toast('서버 전송 실패 — 이 브라우저에 저장했습니다', 'err');
+        saveLocal(); render();
+        toast('서버 전송 실패 — 이 브라우저에 저장했습니다 (' + err.message + ')', 'err');
+        return;
       }
     } else {
       r.receipt = receipt;
     }
     saveLocal(); render();
-    toast('증빙을 추가했습니다 · 지메일로 전달됩니다', 'ok');
+    toast(hadReceipt
+      ? '증빙을 교체했습니다 · 수정된 파일이 지메일로 전달됩니다'
+      : '증빙을 추가했습니다 · 지메일로 전달됩니다', 'ok');
   } catch(err){ toast(err.message, 'err'); }
 }
 

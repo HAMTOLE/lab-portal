@@ -48,7 +48,8 @@
       { id: 'p1', name: '테스트 과제', lab: 'SMPL', agency: 'NRF', number: 'N-1', start: '2026-03-01', end: '2027-02-28',
         budgets: [{ category: '연구재료비', planned: 1000000, prior: 0 }] }
     ],
-    students: [{ id: 's1', name: '김예슬', lab: 'SMPL', pin: '1234', projects: ['p1'] }],
+    students: [{ id: 's1', name: '김예슬', lab: 'SMPL', pin: '1234', projects: ['p1'] },
+               { id: 's2', name: '곽완규', lab: 'SMPL', pin: '5678', projects: ['p1'] }],
     requests: []
   };
 
@@ -103,11 +104,35 @@
   r = await call('/api/admin/settle', { adminPin: '0000', requestId: 't1', action: 'delete' });
   ok('삭제 처리', r.data.state.requests.length === 0);
 
-  // 11) CORS preflight
+  // 11) 증빙 추가·교체 — 본인 건 · 정산 전 상태
+  r = await call('/api/submit', { studentId: 's1', pin: '1234', request: { id: 'c1', date: '2026-12-14', projectId: 'p1', type: 'claim', amount: 50000, item: '시약 소모품' } });
+  ok('청구 접수 (증빙 교체 테스트용)', r.status === 200 && r.data.state.requests.some(x => x.id === 'c1'), 'status=' + r.status);
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'c1', receipt: { name: 'first.pdf', mime: 'application/pdf' } });
+  ok('대기 건 증빙 첨부', r.status === 200 && r.data.replaced === false);
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'c1', receipt: { name: 'second.pdf', mime: 'application/pdf' } });
+  ok('대기 건 증빙 교체', r.status === 200 && r.data.replaced === true && r.data.state.requests.find(x => x.id === 'c1').receipt.name === 'second.pdf');
+
+  // 12) 타인 건 증빙 교체는 거부 (403)
+  r = await call('/api/receipt', { studentId: 's2', pin: '5678', requestId: 'c1', receipt: { name: 'other.pdf', mime: 'application/pdf' } });
+  ok('타인 건 증빙 교체 거부(403)', r.status === 403, 'status=' + r.status + ' error=' + (r.data && r.data.error));
+
+  // 13) 승인(정산 완료) 건은 증빙 교체 거부 (409)
+  r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'c1', action: 'approve' });
+  ok('승인 처리', r.status === 200 && r.data.state.requests.find(x => x.id === 'c1').status === '승인');
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'c1', receipt: { name: 'third.pdf', mime: 'application/pdf' } });
+  ok('승인 완료 건 증빙 교체 거부(409)', r.status === 409 && /증빙을 수정할 수 없습니다/.test(r.data.error || ''), 'status=' + r.status + ' error=' + (r.data && r.data.error));
+
+  // 14) 반려 건도 증빙 교체 거부 (409)
+  r = await call('/api/submit', { studentId: 's1', pin: '1234', request: { id: 'c2', date: '2026-12-14', projectId: 'p1', type: 'claim', amount: 20000, item: '반려 테스트' } });
+  await call('/api/admin/settle', { adminPin: '0000', requestId: 'c2', action: 'reject' });
+  r = await call('/api/receipt', { studentId: 's1', pin: '1234', requestId: 'c2', receipt: { name: 'rejected.pdf', mime: 'application/pdf' } });
+  ok('반려 건 증빙 교체 거부(409)', r.status === 409, 'status=' + r.status + ' error=' + (r.data && r.data.error));
+
+  // 15) CORS preflight
   const pre = await worker.fetch(new Request('https://x.workers.dev/api/state', { method: 'OPTIONS' }), env);
   ok('OPTIONS preflight 204 + CORS', pre.status === 204 && pre.headers.get('Access-Control-Allow-Origin') === '*');
 
-  // 12) 알 수 없는 경로
+  // 16) 알 수 없는 경로
   r = await call('/api/nope', {});
   ok('알 수 없는 경로 404', r.status === 404);
 
