@@ -103,6 +103,27 @@
   .lab-badge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.03em;padding:2px 7px;border-radius:6px;background:#eaf1ff;color:#1d4ed8;border:1px solid #d3e0fb}
   .lab-badge.aeml{background:#f1ecff;color:#6d28d9;border-color:#e0d6fd}
 
+  /* ---------- 연구실 전용 링크 · 관리자 연구실 탭 ---------- */
+  .login-head h1 .lab-chip{display:inline-flex;align-items:center;vertical-align:-2px;font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:3px 9px;border-radius:999px;background:#22344f;border:1px solid #34507a;color:#cfe2fb;margin-left:8px}
+  .login-head h1 .lab-chip.aeml{background:#2b2350;border-color:#4b3f86;color:#ded4ff}
+  .login-head p.lab-line{color:#c3d6f0}
+  .adm-bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+  .lab-tabs{display:flex;gap:5px;flex-wrap:wrap;background:#eaeef6;border-radius:11px;padding:4px}
+  .lab-tab{border:0;background:transparent;border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:750;color:#5a6b84;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2}
+  .lab-tab:hover{color:var(--ink)}
+  .lab-tab.active{background:#1d2f4d;color:#fff;box-shadow:0 1px 3px rgba(16,29,51,.18)}
+  .lab-tab .pf{font-size:10.5px;font-weight:650;color:#93a1b6}
+  .lab-tab.active .pf{color:#a9c2e8}
+  .lab-tab .cnt{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#dfe6f1;color:#465770;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+  .lab-tab.active .cnt{background:var(--orange);color:#fff}
+  .lab-tab .cnt.zero{background:transparent;color:#9aa8bc;border:1px solid #d7dfeb;font-weight:700}
+  .lab-tab.active .cnt.zero{background:transparent;color:#b9cbe6;border-color:#3d5b86}
+  .link-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .link-card{border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:#fbfcfe;min-width:0}
+  .link-card .lc-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+  .link-card code{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#3c4a61;background:#fff;border:1px solid var(--line2);border-radius:7px;padding:7px 9px;white-space:nowrap;overflow-x:auto;margin-bottom:9px;line-height:1.35}
+  .link-card .lc-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
   .budget-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
   .budget-card{border:1px solid var(--line);border-radius:12px;padding:14px 15px 13px;background:#fff}
   .budget-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
@@ -250,6 +271,11 @@
     .req-controls .btn-warn,.req-controls .btn{flex:1 1 100%}
     .tabs{width:100%}
     .tab{flex:1;text-align:center;padding:9px 8px;font-size:12.5px}
+    .adm-bar{gap:8px}
+    .lab-tabs{width:100%}
+    .lab-tab{flex:1;justify-content:center;padding:8px 6px}
+    .lab-tab .pf{display:none}
+    .link-grid{grid-template-columns:1fr}
     .proj-grid{grid-template-columns:1fr}
     .budget-edit-row{grid-template-columns:1fr 1fr;gap:6px}
     .stu-row{grid-template-columns:1fr 1fr;gap:6px}
@@ -325,7 +351,9 @@ function defaultState(){
       { id:'s5', name:'김민경', lab:'SMPL', pin:'1234', projects:['p2'] },
       { id:'s6', name:'오건',   lab:'SMPL', pin:'1234', projects:['p1'] },
       { id:'s7', name:'전도현', lab:'SMPL', pin:'1234', projects:['p2'] },
-      { id:'s8', name:'이해근', lab:'SMPL', pin:'1234', projects:['p1','p2'] }
+      { id:'s8', name:'이해근', lab:'SMPL', pin:'1234', projects:['p1','p2'] },
+      /* AEML 예시 학생 — ?lab=aeml 전용 링크를 바로 확인할 수 있도록 1명만 둔다 */
+      { id:'s9', name:'최서윤', lab:'AEML', pin:'1234', projects:['p3'] }
     ],
     requests: [
       { id:'r1', date:'2026-12-14', studentId:'s1', projectId:'p1', type:'travel', category:'연구활동비',
@@ -348,7 +376,10 @@ function defaultState(){
         receipt:{ name:'가스_거래명세서.pdf', mime:'application/pdf', demo:true } },
       { id:'r7', date:'2026-11-24', studentId:'s2', projectId:'p1', type:'travel', category:'연구활동비',
         place:'서울 코엑스', purpose:'학회 참석 및 발표', startDate:'2026-11-22', endDate:'2026-11-23',
-        amount:142500, status:'승인', receipt:{ name:'출장정산_영수증.pdf', mime:'application/pdf', demo:true } }
+        amount:142500, status:'승인', receipt:{ name:'출장정산_영수증.pdf', mime:'application/pdf', demo:true } },
+      { id:'r8', date:'2026-12-09', studentId:'s9', projectId:'p3', type:'claim', category:'연구재료비',
+        item:'기관 세정 시약 (AEML 예시)', amount:238000, status:'대기',
+        receipt:{ name:'시약_거래명세서_예시.pdf', mime:'application/pdf', demo:true } }
     ]
   };
 }
@@ -361,6 +392,7 @@ let session = readSession();
 let ui = {
   screen: 'auto',            // 'auto' | 'login' | 'admin-login'
   adminTab: 'intake',
+  adminLab: null,            // 관리자 연구실 필터: '전체' | 'SMPL' | 'AEML' (?lab= 값으로 초기화)
   projectId: null,
   filter: '전체',
   draft: newDraft('travel'),
@@ -413,6 +445,69 @@ function labOf(id){ return (S.labs || []).find(l => l.id === id) || { id:id||'SM
 function labBadge(id){
   const l = labOf(id);
   return '<span class="lab-badge' + (l.id === 'AEML' ? ' aeml' : '') + '">' + esc(l.name) + '</span>';
+}
+
+/* ---------- 연구실 구분 ----------
+   학생용은 주소의 ?lab=smpl / ?lab=aeml 로 연구실을 고정하고,
+   관리자는 화면 안의 [전체]·[SMPL]·[AEML] 탭으로 바꾼다.            */
+const ALL_LAB = '전체';
+let urlLab = (function(){
+  try {
+    const v = String(new URLSearchParams(location.search).get('lab') || '').trim().toUpperCase();
+    return v || null;
+  } catch(e){ return null; }
+})();
+/* 주소의 ?lab= 값을 실제 등록된 연구실 id 로 해석 — 모르는 값이면 전체로 동작 */
+function portalLab(){
+  if(!urlLab) return null;
+  const l = ((S && S.labs) || []).find(x => String(x.id).toUpperCase() === urlLab);
+  return l ? l.id : null;
+}
+function inLab(labId, itemLab){
+  if(!labId || labId === ALL_LAB) return true;
+  return String(itemLab || '').toUpperCase() === String(labId).toUpperCase();
+}
+/* 신청 건의 소속 연구실: 과제 → 학생 순서로 판단 (과제가 지워졌을 때 대비) */
+function reqLab(r){
+  const p = projectOf(r.projectId); if(p && p.lab) return p.lab;
+  const s = studentOf(r.studentId); return (s && s.lab) || '';
+}
+function profShort(name){
+  return String(name || '').replace(/\s*교수님\s*$/, '').replace(/\s*교수\s*$/, '').trim();
+}
+function pendingCount(labId){
+  return (S.requests || []).filter(r => r.status === '대기' && inLab(labId, reqLab(r))).length;
+}
+/* 전용 링크 주소 — 어디에 올려도 현재 주소 기준으로 만든다 (Pages: /lab-portal/?lab=smpl) */
+function portalBaseUrl(){
+  return (location.origin + location.pathname).replace(/[^/]*\.html?$/i, '');
+}
+function labLink(id){ return portalBaseUrl() + '?lab=' + String(id).toLowerCase(); }
+async function copyLabLink(labId){
+  const url = labLink(labId);
+  const label = labOf(labId).name;
+  let ok = false;
+  try {
+    if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(url); ok = true; }
+  } catch(e){ ok = false; }
+  if(!ok){
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, url.length);
+      ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch(e){ ok = false; }
+  }
+  if(ok){ toast(label + ' 학생용 링크를 복사했습니다', 'ok'); return; }
+  openModal('<div class="modal-card"><h3>' + esc(label) + ' 학생용 링크</h3>'
+    + '<p>브라우저가 자동 복사를 막았습니다. 아래 주소를 길게 누르거나 직접 복사하세요.</p>'
+    + '<input id="copy-fallback" readonly value="' + esc(url) + '" '
+    +   'style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace;background:#fbfcfe;margin-bottom:12px" />'
+    + '<button class="btn btn-primary btn-block" data-action="close-modal">닫기</button></div>');
+  const inp = document.getElementById('copy-fallback');
+  if(inp) setTimeout(() => { inp.focus(); inp.select(); }, 60);
 }
 function projectOf(id){ return (S.projects || []).find(p => p.id === id) || null; }
 function studentOf(id){ return (S.students || []).find(s => s.id === id) || null; }
@@ -493,6 +588,7 @@ function closeModal(){
 function render(){
   const root = document.getElementById('root');
   if(!S) S = loadLocal();
+  if(!ui.adminLab) ui.adminLab = portalLab() || ALL_LAB;
   const stu = curStudent();
   if(session && session.role === 'student' && !stu) writeSession(null);
 
@@ -516,24 +612,34 @@ function syncBadge(){
 
 /* ----------------------------- 로그인 화면 ----------------------------- */
 function viewLogin(){
-  const names = S.students.map(s => {
+  const labId = portalLab();
+  const lab = labId ? labOf(labId) : null;
+  const list = (S.students || []).filter(s => inLab(labId, s.lab));
+  const names = list.map(s => {
     const l = labOf(s.lab);
-    return '<option value="' + esc(s.id) + '">' + esc(s.name) + ' · ' + esc(l.name) + '</option>';
+    return '<option value="' + esc(s.id) + '">' + esc(s.name) + (labId ? '' : ' · ' + esc(l.name)) + '</option>';
   }).join('');
+  const emptyOpt = lab
+    ? '<option value="">' + esc(lab.name) + ' 소속 학생이 아직 없습니다</option>'
+    : '<option value="">등록된 학생이 없습니다</option>';
   return ''
   + '<div class="login-wrap"><div class="login-card">'
   +   '<div class="login-head">'
-  +     '<h1>' + esc(S.config.title) + '</h1>'
-  +     '<p>' + esc(S.config.subtitle) + ' · 증빙 통합 관리</p>'
+  +     '<h1>' + esc(S.config.title)
+  +       (lab ? '<span class="lab-chip' + (String(lab.id).toUpperCase() === 'AEML' ? ' aeml' : '') + '">' + esc(lab.name) + ' 전용</span>' : '') + '</h1>'
+  +     '<p' + (lab ? ' class="lab-line"' : '') + '>' + (lab
+          ? esc(lab.name) + ' · ' + esc(lab.professor) + ' 전용 · 증빙 통합 관리'
+          : esc(S.config.subtitle) + ' · 증빙 통합 관리') + '</p>'
   +   '</div>'
   +   '<div class="login-body">'
   +     '<form id="login-form" autocomplete="off">'
   +       '<div class="field"><label for="li-name">이름</label>'
-  +         '<select id="li-name">' + (names || '<option value="">등록된 학생이 없습니다</option>') + '</select></div>'
+  +         '<select id="li-name">' + (names || emptyOpt) + '</select></div>'
   +       '<div class="field"><label for="li-pin">PIN (숫자 4자리)</label>'
   +         '<input id="li-pin" inputmode="numeric" maxlength="8" placeholder="••••" /></div>'
-  +       '<button class="btn btn-primary btn-block" type="submit" data-action="student-login">학생으로 시작하기</button>'
+  +       '<button class="btn btn-primary btn-block" type="submit" data-action="student-login"' + (names ? '' : ' disabled') + '>학생으로 시작하기</button>'
   +     '</form>'
+  +     (lab ? '<p class="hint" style="margin-top:8px">이 주소는 <b>' + esc(lab.name) + '</b> 학생 전용입니다. 화면에는 ' + esc(lab.name) + ' 소속 학생과 ' + esc(lab.name) + ' 과제 내역만 나옵니다.</p>' : '')
   +     '<div class="divider">또는</div>'
   +     '<button class="btn btn-block" data-action="goto-admin">관리자로 로그인</button>'
   +     '<p class="hint">테스트용 PIN — 학생 <b>1234</b> · 관리자 <b>0000</b>. 관리자 화면에서 학생별 PIN과 관리자 PIN을 바꿀 수 있습니다.</p>'
@@ -543,7 +649,10 @@ function viewLogin(){
 
 /* ----------------------------- 학생 화면 ----------------------------- */
 function viewStudent(stu){
-  const projects = stu.projects.map(id => projectOf(id)).filter(Boolean);
+  const labId = portalLab();
+  const assigned = stu.projects.map(id => projectOf(id)).filter(Boolean);
+  const scoped = assigned.filter(p => inLab(labId, p.lab));
+  const projects = scoped.length ? scoped : assigned;
   if(!projects.length){
     return topbar('STUDENT', '<span class="user-chip">' + esc(stu.name) + '<span class="lab">' + esc(labOf(stu.lab).name) + '</span></span>' + topButtons(false))
       + '<div class="wrap" style="padding-top:18px"><div class="card"><div class="empty">배정된 과제가 아직 없습니다. 관리자에게 과제 배정을 요청하세요.</div></div></div>';
@@ -674,27 +783,31 @@ function fileBox(file, placeholder){
 }
 
 function historyCard(){
-  const all = (S.requests || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const cats = [];
-  all.forEach(r => { if(r.category && cats.indexOf(r.category) < 0) cats.push(r.category); });
-  const chips = ['전체'].concat(cats).concat(['출장비']);
-  const filtered = all.filter(r => {
-    if(ui.filter === '전체') return true;
-    if(ui.filter === '출장비') return r.type === 'travel';
-    return r.category === ui.filter;
-  });
+  const labId = portalLab();
+  const lab = labId ? labOf(labId) : null;
   const mine = curStudent();
-  const visible = filtered.filter(r => {
+  const all = (S.requests || []).filter(r => {
+    // 전용 링크(?lab=)로 들어왔으면 그 연구실 과제 내역만 보인다
+    if(labId && !inLab(labId, reqLab(r))) return false;
     // 학생은 자기 과제(+배정 과제) 내역 전체를 봄 (신청자 컬럼으로 구분)
     if(session && session.role === 'student' && mine){
       return (mine.projects || []).indexOf(r.projectId) >= 0;
     }
     return true;
+  }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const cats = [];
+  all.forEach(r => { if(r.category && cats.indexOf(r.category) < 0) cats.push(r.category); });
+  const chips = ['전체'].concat(cats).concat(['출장비']);
+  const visible = all.filter(r => {
+    if(ui.filter === '전체') return true;
+    if(ui.filter === '출장비') return r.type === 'travel';
+    return r.category === ui.filter;
   });
 
   return '<div class="card">'
     + '<div class="card-head"><div><h2 class="card-title">연구비 사용한 전체 내역</h2>'
-    + '<div class="card-sub">전체 ' + visible.length + '건 · 신청자·세목 표시' + (mode === 'worker' ? ' · 실시간 공유' : '') + '</div></div>'
+    + '<div class="card-sub">전체 ' + visible.length + '건 · 신청자·세목 표시' + (mode === 'worker' ? ' · 실시간 공유' : '')
+    +   (lab ? ' · ' + esc(lab.name) + ' 한정' : '') + '</div></div>'
     + '<div class="small muted">세목별 필터</div></div>'
     + '<div class="chips">' + chips.map(c =>
         '<button class="chip' + (ui.filter === c ? ' active' : '') + '" data-action="set-filter" data-filter="' + esc(c) + '">' + esc(c) + '</button>').join('')
@@ -747,45 +860,71 @@ function reqRow(r, viewer){
 }
 
 /* ----------------------------- 관리자 화면 ----------------------------- */
+function labTabBtn(labId){
+  const active = (ui.adminLab || ALL_LAB) === labId;
+  const l = labId === ALL_LAB ? null : labOf(labId);
+  const cnt = pendingCount(labId);
+  return '<button class="lab-tab' + (active ? ' active' : '') + '" data-action="admin-lab" data-lab="' + esc(labId) + '"'
+    + ' title="' + esc(l ? l.name + ' · ' + l.professor : '두 연구실 전체') + '">'
+    + '<span class="nm">' + esc(l ? l.name : '전체') + '</span>'
+    + (l && l.professor ? '<span class="pf">' + esc(profShort(l.professor)) + '</span>' : '')
+    + '<span class="cnt' + (cnt ? '' : ' zero') + '">' + cnt + '</span>'
+    + '</button>';
+}
+
 function viewAdmin(){
-  const pending = (S.requests || []).filter(r => r.status === '대기');
-  const doneThisMonth = (S.requests || []).filter(r => (r.status === '승인' || r.status === '확정') && monthKey(r.settledAt || r.date) === monthKey(todayStr()));
+  const labId = ui.adminLab || ALL_LAB;
+  const pending = (S.requests || []).filter(r => r.status === '대기' && inLab(labId, reqLab(r)));
+  const doneThisMonth = (S.requests || []).filter(r => (r.status === '승인' || r.status === '확정')
+    && inLab(labId, reqLab(r)) && monthKey(r.settledAt || r.date) === monthKey(todayStr()));
+  const labIds = [ALL_LAB].concat((S.labs || []).map(l => l.id));
   return topbar('ADMIN',
       '<span class="user-chip">조은비<span class="lab">관리자</span></span>'
       + '<button class="btn" data-action="open-reg">연구비 규정 바로가기 ↗</button>'
       + '<button class="btn" data-action="logout">로그아웃</button>')
     + '<div class="wrap" style="padding-top:16px">'
     +   '<div class="card" style="padding:14px 16px">'
-    +     '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">'
+    +     '<div class="adm-bar">'
+    +       '<span class="small muted" style="font-weight:800">연구실</span>'
+    +       '<div class="lab-tabs" id="admin-lab-tabs">' + labIds.map(labTabBtn).join('') + '</div>'
+    +       '<span class="small muted" style="margin-left:auto"><span id="sync-badge"></span></span>'
+    +     '</div>'
+    +     '<div class="adm-bar" style="margin-top:11px;border-top:1px dashed #e7ecf5;padding-top:12px">'
     +       '<div class="tabs">'
     +         '<button class="tab' + (ui.adminTab === 'intake' ? ' active' : '') + '" data-action="admin-tab" data-tab="intake">접수 · 정산 처리 <span class="muted">(기본)</span></button>'
     +         '<button class="tab' + (ui.adminTab === 'settings' ? ' active' : '') + '" data-action="admin-tab" data-tab="settings">과제 · 세목 · 학생 설정</button>'
     +       '</div>'
-    +       '<div class="small muted">' + '<span id="sync-badge"></span>' + '</div>'
+    +       '<span class="small muted" style="margin-left:auto" id="admin-lab-scope">'
+    +         (labId === ALL_LAB ? '두 연구실 전체 보기' : esc(labOf(labId).name) + ' · ' + esc(labOf(labId).professor) + ' 기준') + '</span>'
     +     '</div>'
     +   '</div>'
-    +   (ui.adminTab === 'intake' ? adminIntake(pending, doneThisMonth) : adminSettings())
+    +   (ui.adminTab === 'intake' ? adminIntake(pending, doneThisMonth, labId) : adminSettings(labId))
     + '</div>';
 }
 
-function adminIntake(pending, doneThisMonth){
+function adminIntake(pending, doneThisMonth, labId){
+  const scope = (!labId || labId === ALL_LAB) ? '' : labOf(labId).name;
   const cards = pending.length
     ? pending.map(pendingCard).join('')
-    : '<div class="card"><div class="empty">🎉 미처리 신청이 없습니다. 새 신청이 들어오면 여기에 표시됩니다.</div></div>';
+    : '<div class="card"><div class="empty">' + (scope
+        ? '🎉 ' + esc(scope) + ' 미처리 신청이 없습니다. 새 신청이 들어오면 여기에 표시됩니다.'
+        : '🎉 미처리 신청이 없습니다. 새 신청이 들어오면 여기에 표시됩니다.') + '</div></div>';
 
   const settled = (S.requests || [])
-    .filter(r => r.status === '승인' || r.status === '확정')
+    .filter(r => (r.status === '승인' || r.status === '확정') && inLab(labId, reqLab(r)))
     .sort((a, b) => (b.settledAt || b.date || '').localeCompare(a.settledAt || a.date || ''))
     .slice(0, 5);
 
   return '<div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
     + '<h2 class="card-title" style="margin:0">미처리 신청 · 청구 목록</h2>'
+    + (scope ? labBadge(labId) : '')
     + '<span class="tag tag-wait">' + pending.length + '건 대기중</span>'
-    + '<span class="small muted" style="margin-left:auto">이번 달 정산 ' + doneThisMonth.length + '건 · ' + wonWon(doneThisMonth.reduce((s, r) => s + (Number(r.amount) || 0), 0)) + '</span>'
+    + '<span class="small muted" style="margin-left:auto">이번 달 정산 ' + doneThisMonth.length + '건 · ' + wonWon(doneThisMonth.reduce((s, r) => s + (Number(r.amount) || 0), 0))
+    +   (scope ? ' · ' + esc(scope) + ' 기준' : '') + '</span>'
     + '</div>'
     + cards
     + '<div class="card"><div class="card-head"><div><h2 class="card-title">최근 정산 완료</h2>'
-    +   '<div class="card-sub">최근 5건 · 클릭하면 해당 과제의 세목 잔액에 반영된 금액입니다</div></div></div>'
+    +   '<div class="card-sub">최근 5건' + (scope ? ' · ' + esc(scope) + ' 소속만' : '') + ' · 클릭하면 해당 과제의 세목 잔액에 반영된 금액입니다</div></div></div>'
     +   '<div class="table-scroll"><table class="tbl"><thead><tr><th>처리일</th><th>신청자</th><th>과제</th><th>세목</th><th>내용</th><th style="text-align:right">금액</th></tr></thead><tbody>'
     +   (settled.length ? settled.map(r => {
           const st = studentOf(r.studentId); const pr = projectOf(r.projectId);
@@ -841,18 +980,24 @@ function pendingCard(r){
   return '<article class="req-card' + (isTravel ? ' travel' : '') + '">' + head + meta + controls + '</article>';
 }
 
-function adminSettings(){
-  const projects = (S.projects || []).map(projEditor).join('');
-  const students = (S.students || []).map(stuRow).join('');
-  const labOptions = S.labs.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + ' · ' + esc(l.professor) + '</option>').join('');
+function adminSettings(labId){
+  const scope = (!labId || labId === ALL_LAB) ? '' : labOf(labId).name;
+  const projList = (S.projects || []).filter(p => inLab(labId, p.lab));
+  const stuList = (S.students || []).filter(s => inLab(labId, s.lab));
+  const projects = projList.map(projEditor).join('');
+  const students = stuList.map(s => stuRow(s, labId)).join('');
+  /* 새 과제·학생 추가할 때 소속 연구실 기본값 = 지금 보고 있는 연구실 */
+  const defLab = (!labId || labId === ALL_LAB) ? (((S.labs || [])[0] || { id:'SMPL' }).id) : labId;
+  const labOptions = (S.labs || []).map(l => '<option value="' + esc(l.id) + '"' + (l.id === defLab ? ' selected' : '') + '>' + esc(l.name) + ' · ' + esc(l.professor) + '</option>').join('');
 
   return '<div class="card">'
     + '<div class="card-head"><div><h2 class="card-title">과제 · 세목 · 학생 설정</h2>'
-    + '<div class="card-sub">필요할 때만 여는 설정 탭입니다. 바꾼 내용은 바로 저장됩니다.</div></div></div>'
+    + '<div class="card-sub">필요할 때만 여는 설정 탭입니다. 바꾼 내용은 바로 저장됩니다.'
+    +   (scope ? ' · ' + esc(scope) + ' 소속만 표시 중' : '') + '</div></div></div>'
 
     /* 과제 */
     + '<h3 style="font-size:13px;font-weight:800;margin:6px 0 10px">과제 등록 · 수정</h3>'
-    + projects
+    + (projects || '<div class="empty" style="border:1px dashed var(--line);border-radius:11px;margin-bottom:12px">' + (scope ? esc(scope) + ' 에 등록된 과제가 없습니다.' : '등록된 과제가 없습니다.') + '</div>')
     + '<div class="proj-card" style="background:#fafbfe">'
     +   '<div class="proname" style="margin-bottom:10px">+ 새 과제 추가</div>'
     +   '<div class="proj-grid">'
@@ -873,7 +1018,7 @@ function adminSettings(){
     + '<div class="stu-row" style="border-bottom:1px solid var(--line2);padding:8px 0">'
     +   '<div class="hd small muted">이름</div><div class="hd small muted">연구실</div><div class="hd small muted">PIN</div>'
     +   '<div class="hd small muted">배정 과제</div><div></div></div>'
-    + students
+    + (students || '<div class="empty">' + (scope ? esc(scope) + ' 소속 학생이 없습니다. 아래에서 추가하세요.' : '등록된 학생이 없습니다. 아래에서 추가하세요.') + '</div>')
     + '</div>'
     + '<div class="proj-card" style="background:#fafbfe;margin-top:12px">'
     +   '<div class="proname" style="margin-bottom:10px">+ 학생 추가</div>'
@@ -895,6 +1040,22 @@ function adminSettings(){
     +     '<div style="display:flex;gap:8px"><input id="cfg-adminpin" inputmode="numeric" maxlength="8" value="' + esc(S.config.adminPin || '') + '" />'
     +     '<button class="btn btn-sm" data-action="save-adminpin">저장</button></div></div>'
     +   '<div class="field"><label>증빙 수신 메일</label><input value="' + esc(S.config.mailTo) + '" readonly /></div>'
+    + '</div>'
+
+    /* 학생용 전용 링크 */
+    + '<h3 style="font-size:13px;font-weight:800;margin:22px 0 6px">학생용 전용 링크</h3>'
+    + '<p class="small muted" style="margin:0 0 10px">학생에게는 자기 연구실 링크만 보내면 됩니다. 그 주소로 들어오면 해당 연구실 학생만 보이고, 관리자로 로그인하면 그 연구실 필터로 시작합니다.</p>'
+    + '<div class="link-grid">'
+    +   (S.labs || []).map(l => {
+          const url = labLink(l.id);
+          return '<div class="link-card">'
+            + '<div class="lc-head">' + labBadge(l.id) + '<span class="small muted">' + esc(l.professor || '') + '</span></div>'
+            + '<code title="' + esc(url) + '">' + esc(url) + '</code>'
+            + '<div class="lc-actions">'
+            +   '<button class="btn btn-primary btn-sm" data-action="copy-link" data-lab="' + esc(l.id) + '">' + esc(l.name) + ' 학생용 링크 복사</button>'
+            +   '<a class="btn btn-sm" href="' + esc(url) + '" target="_blank" rel="noopener">미리보기 ↗</a>'
+            + '</div></div>';
+        }).join('')
     + '</div>'
 
     /* 백엔드 */
@@ -963,9 +1124,10 @@ function projEditor(p){
     + '</div>';
 }
 
-function stuRow(s){
+function stuRow(s, labId){
   const labOptions = S.labs.map(l => '<option value="' + esc(l.id) + '"' + (l.id === s.lab ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('');
-  const assign = (S.projects || []).map(p =>
+  const assignable = (S.projects || []).filter(p => inLab(labId, p.lab));
+  const assign = assignable.map(p =>
     '<label class="' + ((s.projects || []).indexOf(p.id) >= 0 ? 'on' : '') + '">'
     + '<input type="checkbox" data-action="toggle-assign" data-sid="' + esc(s.id) + '" data-pid="' + esc(p.id) + '"'
     + ((s.projects || []).indexOf(p.id) >= 0 ? ' checked' : '') + ' />'
@@ -987,7 +1149,7 @@ function topbar(role, actions){
     +   '<div class="brand-title">' + esc(S.config.title)
     +     '<span class="role-badge' + (isAdmin ? ' admin' : '') + '">' + role + '</span></div>'
     +   '<div class="brand-sub">' + (isAdmin ? '평소엔 [접수·정산 처리]만 보면 되고, 과제 추가할 때만 [과제·세목·학생 설정] 탭으로 이동'
-          : esc(S.config.subtitle) + ' · 증빙 통합 관리') + '</div>'
+          : esc(S.config.subtitle) + ' · 증빙 통합 관리' + (portalLab() ? ' · ' + esc(labOf(portalLab()).name) + ' 전용 링크' : '')) + '</div>'
     + '</div>'
     + '<div class="top-actions">' + actions + '</div>'
     + '</div></div></header>';
@@ -1030,6 +1192,8 @@ document.addEventListener('click', async (e) => {
     case 'add-receipt': pickFile(el.getAttribute('data-id')); break;
     case 'preview-receipt': previewReceipt(el.getAttribute('data-id')); break;
     case 'admin-tab': ui.adminTab = el.getAttribute('data-tab'); render(); break;
+    case 'admin-lab': ui.adminLab = el.getAttribute('data-lab') || ALL_LAB; render(); break;
+    case 'copy-link': await copyLabLink(el.getAttribute('data-lab')); break;
     case 'settle-travel': await settleTravel(el.getAttribute('data-id')); break;
     case 'approve-req': await setStatus(el.getAttribute('data-id'), '승인'); break;
     case 'reject-req': await setStatus(el.getAttribute('data-id'), '반려'); break;
@@ -1115,6 +1279,7 @@ document.addEventListener('submit', async (e) => {
     }
     writeSession({ role:'admin', pin, at:Date.now() });
     ui.adminTab = 'intake';
+    ui.adminLab = portalLab() || ALL_LAB;
     closeModal(); render();
     toast('관리자 화면입니다');
   }
