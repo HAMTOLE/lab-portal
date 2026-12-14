@@ -25,7 +25,7 @@
 1. 저장소 → Settings → Pages → Source: **Deploy from a branch**, Branch: `main` / `/ (root)`
 2. 배포 후 주소: `https://hamtole.github.io/<저장소이름>/`
 
-Worker를 연결하지 않아도 화면은 **이 브라우저(localStorage)** 에 저장되며 모든 기능이 동작합니다.
+백엔드(Cloudflare Worker)는 기본 주소가 내장되어 있어, 새 기기·학생 브라우저에서도 별도 설정 없이 자동으로 연결됩니다(관리자 화면에서 `연결 해제`를 누른 브라우저만 로컬 모드). 로컬 모드에서도 화면은 **이 브라우저(localStorage)** 에 저장되며 모든 기능이 동작합니다.
 
 ## 2. 관리자 화면에서 바로 연결 (Worker 없이 시작)
 
@@ -44,8 +44,10 @@ Worker를 연결하지 않아도 화면은 **이 브라우저(localStorage)** �
    - `WEBHOOK_SECRET` = 임의 문자열 (Apps Script의 `SECRET`과 같게)
    - `ALLOWED_ORIGIN` = `https://hamtole.github.io` (권장)
 5. Deploy 후 Worker 주소(`https://lab-portal-worker.<계정>.workers.dev`)를 복사
-6. 포털 관리자 화면 → `백엔드 연결` 에 주소 입력 → **연결 테스트**
-   (처음 연결하면 이 브라우저의 상태가 Worker로 업로드됩니다)
+   → 현재 기본 Worker 주소 `https://lab-portal-worker.mynamebiya.workers.dev` 는 `index.html` 에 **내장**되어 있어 따로 입력하지 않아도 됩니다
+6. 주소를 바꿀 때만 포털 관리자 화면 → `백엔드 연결` 에 새 주소 입력 → **연결 테스트**
+   - 처음 접속하는 기기·학생 브라우저는 내장 기본 주소로 **자동 연결**됩니다
+   - `연결 해제`를 누른 브라우저는 로컬 모드로 남고, 옆의 **기본 Worker로 연결** 버튼으로 다시 붙습니다
 
 ## 4. Google Apps Script (지메일 + 노션)
 

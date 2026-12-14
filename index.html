@@ -324,6 +324,8 @@
 const STORAGE_KEY = 'lab-portal-state-v3';
 const SESSION_KEY = 'lab-portal-session-v3';
 const WORKER_KEY  = 'lab-portal-worker-url-v1';
+const WORKER_OFF_KEY = 'lab-portal-worker-off-v1';   // 관리자가 '연결 해제'를 누른 브라우저 표시
+const DEFAULT_WORKER_URL = 'https://lab-portal-worker.mynamebiya.workers.dev'; // 기본 내장 Worker — 처음 접속하는 기기·학생 브라우저도 설정 없이 자동 연결
 const PORTAL_ID   = 'lab-portal';
 
 /* 증빙 첨부 제한 — 여러 장을 한 번에 올릴 수 있다 */
@@ -413,7 +415,27 @@ function defaultState(){
 
 /* ------------------------------ 상태 ------------------------------ */
 let S = null;
-let workerUrl = (localStorage.getItem(WORKER_KEY) || '').trim();
+/* 새 기기·학생 브라우저에서도 설정 없이 바로 백엔드에 붙도록 기본 Worker 주소를 내장한다.
+   - 저장된 주소가 있으면 그 주소를 쓴다(빈 문자열도 저장된 값이므로 그대로 존중 = 관리자가 직접 비운 경우).
+   - 저장된 적이 없고 '연결 해제'를 누른 적도 없으면 내장 기본 주소로 자동 연결.
+   - '연결 해제'를 누른 브라우저는 로컬 모드로 남고, [기본 Worker로 연결]로 다시 붙을 수 있다. */
+function initialWorkerUrl(){
+  let saved = null;
+  try { saved = localStorage.getItem(WORKER_KEY); } catch(e){ console.warn('localStorage 읽기 실패', e); }
+  if(saved !== null) return String(saved).trim();
+  try { if(localStorage.getItem(WORKER_OFF_KEY)) return ''; } catch(e){}
+  return DEFAULT_WORKER_URL;
+}
+function setWorkerConnected(url){
+  workerUrl = url;
+  try {
+    // 내장 기본 주소는 저장하지 않는다 — 나중에 코드의 기본 주소가 바뀌면 그대로 따라가도록
+    if(url === DEFAULT_WORKER_URL) localStorage.removeItem(WORKER_KEY);
+    else localStorage.setItem(WORKER_KEY, url);
+    localStorage.removeItem(WORKER_OFF_KEY);
+  } catch(e){}
+}
+let workerUrl = initialWorkerUrl();
 let mode = 'local';          // 'local' | 'worker'
 let session = readSession();
 let ui = {
@@ -1176,15 +1198,17 @@ function adminSettings(labId){
     /* 백엔드 */
     + '<h3 style="font-size:13px;font-weight:800;margin:22px 0 6px">백엔드 연결 (Cloudflare Worker)</h3>'
     + '<div class="kv" style="gap:10px">'
-    +   '<input id="cfg-worker" value="' + esc(workerUrl) + '" placeholder="https://lab-portal-worker.계정.workers.dev" '
+    +   '<input id="cfg-worker" value="' + esc(workerUrl) + '" placeholder="' + esc(DEFAULT_WORKER_URL) + '" '
     +     'style="flex:1;min-width:220px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:13px;font-family:inherit;background:#fbfcfe" />'
     +   '<button class="btn btn-primary btn-sm" data-action="connect-worker">연결 테스트</button>'
+    +   (workerUrl !== DEFAULT_WORKER_URL ? '<button class="btn btn-sm" data-action="use-default-worker">기본 Worker로 연결</button>' : '')
     +   '<button class="btn btn-sm" data-action="push-state">이 브라우저 상태를 Worker로 업로드</button>'
     +   '<button class="btn btn-ghost danger btn-sm" data-action="disconnect-worker">연결 해제</button>'
     + '</div>'
     + '<p class="small ' + (mode === 'worker' ? 'status-ok' : 'status-off') + '" style="margin:9px 0 0">'
     +   (mode === 'worker' ? '● Worker 연결됨 — 모든 기기에서 같은 데이터를 봅니다.' : '○ 로컬 모드 — 이 브라우저(localStorage)에만 저장됩니다.')
     +   (ui.backendMsg ? ' · ' + esc(ui.backendMsg) : '') + '</p>'
+    + '<p class="small muted" style="margin:4px 0 0">기본 Worker 주소(<b>' + esc(DEFAULT_WORKER_URL) + '</b>)가 내장되어 있어, 이 페이지를 처음 여는 기기·학생 브라우저는 따로 설정하지 않아도 자동으로 연결됩니다. [연결 해제]를 누른 브라우저만 로컬 모드로 남습니다.</p>'
 
     /* 안내 */
     + '<div class="callout" style="margin-top:18px">'
@@ -1336,8 +1360,12 @@ document.addEventListener('click', async (e) => {
     case 'save-regurl': saveRegUrl(); break;
     case 'save-adminpin': saveAdminPin(); break;
     case 'connect-worker': await connectWorker(); break;
+    case 'use-default-worker': await connectWorker(DEFAULT_WORKER_URL); break;
     case 'push-state': await pushState(); break;
-    case 'disconnect-worker': localStorage.removeItem(WORKER_KEY); workerUrl=''; mode='local'; ui.backendMsg='연결 해제됨'; render(); break;
+    case 'disconnect-worker':
+      try { localStorage.removeItem(WORKER_KEY); localStorage.setItem(WORKER_OFF_KEY, '1'); } catch(e){}
+      workerUrl=''; mode='local'; ui.backendMsg='연결 해제됨 — 이 브라우저는 로컬 모드로 남습니다';
+      render(); break;
     default: break;
   }
 });
@@ -1797,8 +1825,9 @@ async function saveAdminPin(){
   await persistAdmin(); render(); toast('관리자 PIN을 바꿨습니다', 'ok');
 }
 
-async function connectWorker(){
-  const url = (document.getElementById('cfg-worker').value || '').trim();
+async function connectWorker(urlOverride){
+  const input = document.getElementById('cfg-worker');
+  const url = (typeof urlOverride === 'string' ? urlOverride : (input ? input.value : '') || '').trim();
   if(!url){ toast('Worker URL을 입력하세요', 'err'); return; }
   ui.backendMsg = '연결 확인 중…'; render();
   try {
@@ -1806,7 +1835,7 @@ async function connectWorker(){
     if(!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if(data.ok === false) throw new Error(data.error || '연결 실패');
-    workerUrl = url; localStorage.setItem(WORKER_KEY, url); mode = 'worker';
+    setWorkerConnected(url); mode = 'worker';
     if(data.state && data.state.projects){ S = data.state; saveLocal(); }
     else {
       // 서버가 비어 있으면 이 브라우저 상태를 올린다
