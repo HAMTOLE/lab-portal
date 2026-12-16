@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<!-- 세금계산서 매칭(등록·삭제·학생 접수 매칭·신청 삭제 시 복원·메일/노션 표기) 점검.
+     KV·Notion API·Gmail 을 메모리로 흉내내고 worker.js 와 apps-script.gs 를 그대로 실행한다. -->
+<meta charset="utf-8" />
+<title>세금계산서 매칭 점검</title>
+<style>body{font-family:ui-monospace,monospace;font-size:12px;padding:14px}pre{white-space:pre-wrap}.fail{color:#b00}</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const log = [];
+const ok = (name, cond, extra) => {
+  log.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : ''));
+  document.getElementById('out').textContent = log.join('\n');
+  return !!cond;
+};
+
+/* ------------------------- Apps Script 흉내 ------------------------- */
+const props = {
+  NOTION_TOKEN: 'secret_test',
+  NOTION_DS_ID: 'ds-1',
+  MAIL_TO: 'mynamebiya@gmail.com',
+  PORTAL_URL: 'https://hamtole.github.io/lab-portal/'
+};
+const notionCalls = [];
+const mails = [];
+let notionResponder = () => ({ code: 200, json: { id: 'pg-default', in_trash: true } });
+
+const UrlFetchApp = {
+  fetch(url, opts) {
+    const method = String((opts && opts.method) || 'get').toUpperCase();
+    let body = null;
+    try { body = opts && opts.payload ? JSON.parse(opts.payload) : null; } catch (e) { body = opts && opts.payload; }
+    notionCalls.push({ url, method, body });
+    const r = notionResponder(url, body) || { code: 200, json: {} };
+    return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.json === undefined ? {} : r.json) };
+  }
+};
+const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) };
+const ContentService = {
+  MimeType: { JSON: 'application/json' },
+  createTextOutput(text) {
+    const o = { _t: text, setMimeType() { return o; }, getContentText() { return o._t; } };
+    return o;
+  }
+};
+const Utilities = {
+  base64Decode: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+  newBlob: (b, m, n) => ({ b, m, n }),
+  formatDate: () => '2026-12-16'
+};
+const GmailApp = { sendEmail: (to, subj, body, opts) => { mails.push({ to, subj, body, opts }); } };
+
+const gasSrc = await (await fetch('../apps-script.gs')).text();
+const gas = new Function(
+  'PropertiesService', 'ContentService', 'UrlFetchApp', 'Utilities', 'GmailApp',
+  gasSrc + '\nreturn { doPost: doPost, doGet: doGet };'
+)(PropertiesService, ContentService, UrlFetchApp, Utilities, GmailApp);
+const gasCall = (payload) => JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(payload) } }).getContentText());
+
+/* worker.js 는 global fetch 로 Apps Script 를 부른다 → 그 주소만 가로채 GAS 흉내로 넘긴다 */
+const realFetch = window.fetch.bind(window);
+const gasBodies = [];
+window.fetch = async (url, opts) => {
+  if (String(url) === 'https://gas.test/exec') {
+    const body = JSON.parse(opts.body);
+    gasBodies.push(body);
+    const data = gasCall(body);
+    return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  return realFetch(url, opts);
+};
+
+/* ------------------------- Worker 흉내 ------------------------- */
+const worker = (await import('../worker.js')).default;
+const store = new Map();
+const env = {
+  LAB_PORTAL_KV: {
+    get: async (k) => (store.has(k) ? store.get(k) : null),
+    put: async (k, v) => { store.set(k, v); }
+  },
+  GAS_WEBHOOK_URL: 'https://gas.test/exec',
+  WEBHOOK_SECRET: ''
+};
+const call = async (path, body) => {
+  const res = await worker.fetch(new Request('https://x.workers.dev' + path, {
+    method: body !== undefined ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  }), env);
+  return { status: res.status, data: await res.json() };
+};
+
+const seed = {
+  version: 3,
+  config: { adminPin: '0000', mailTo: 'mynamebiya@gmail.com', regUrl: '' },
+  labs: [{ id: 'SMPL', name: 'SMPL' }, { id: 'AEML', name: 'AEML' }],
+  projects: [
+    { id: 'p1', name: '테스트 과제', lab: 'SMPL', agency: 'NRF', number: 'N-1', start: '2026-03-01', end: '2027-02-28',
+      budgets: [{ category: '연구재료비', planned: 1000000, prior: 0 }] },
+    { id: 'p2', name: 'AEML 과제', lab: 'AEML', agency: 'NRF', number: 'N-2', start: '2026-03-01', end: '2027-02-28',
+      budgets: [{ category: '연구재료비', planned: 1000000, prior: 0 }] }
+  ],
+  students: [
+    { id: 's1', name: '김예슬', lab: 'SMPL', pin: '1234', projects: ['p1'] },
+    { id: 's2', name: '곽완규', lab: 'SMPL', pin: '5678', projects: ['p1'] },
+    { id: 's3', name: '최서윤', lab: 'AEML', pin: '1234', projects: ['p2'] }
+  ],
+  requests: []
+};
+
+let r = await call('/api/state', { adminPin: '0000', state: seed });
+ok('상태 씨앗 저장 (taxInvoices 없음)', r.status === 200 && r.data.ok === true, r.status);
+r = await call('/api/state');
+ok('GET /api/state — taxInvoices 없으면 [] 로 채워 응답', Array.isArray(r.data.state.taxInvoices) && r.data.state.taxInvoices.length === 0, r.data.state.taxInvoices);
+
+/* 1) 등록 — 검증 */
+r = await call('/api/admin/tax-invoice', { pin: '9999', action: 'add', invoice: { lab: 'SMPL', issueDate: '2026-12-11', vendor: 'x', amount: 10 } });
+ok('잘못된 관리자 PIN 거부(401)', r.status === 401, r.status);
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'add', invoice: { lab: 'SMPL', issueDate: '2026-12-11', amount: 100 } });
+ok('거래처 없으면 거부(400)', r.status === 400 && /거래처/.test(r.data.error), r.data);
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'add', invoice: { lab: 'SMPL', issueDate: '2026-12-11', vendor: 'x', amount: 0 } });
+ok('금액 없으면 거부(400)', r.status === 400 && /금액/.test(r.data.error), r.data);
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'add', invoice: { lab: 'SMPL', issueDate: '12/11', vendor: 'x', amount: 100 } });
+ok('발행일 형식 틀리면 거부(400)', r.status === 400 && /발행일/.test(r.data.error), r.data);
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'add', invoice: { lab: 'XYZ', issueDate: '2026-12-11', vendor: 'x', amount: 100 } });
+ok('모르는 연구실 구분 거부(400)', r.status === 400 && /연구실/.test(r.data.error), r.data);
+
+/* 2) 등록 — 정상 (SMPL · 공용 · AEML) */
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'add', invoice: { lab: 'SMPL', issueDate: '2026-12-11', vendor: '(주)한샘디지텍', amount: '161,700', memo: 'PCB 기판' } });
+let list = (r.data.state || {}).taxInvoices || [];
+const inv1 = list[0] || {};
+ok('세금계산서 등록 성공', r.status === 200 && r.data.ok === true && list.length === 1, r.status);
+ok('등록 필드 — id·lab·issueDate·vendor·amount(숫자)·memo·status·createdAt',
+  /^tx/.test(inv1.id || '') && inv1.lab === 'SMPL' && inv1.issueDate === '2026-12-11' && inv1.vendor === '(주)한샘디지텍'
+  && inv1.amount === 161700 && inv1.memo === 'PCB 기판' && inv1.status === '미매칭' && !!inv1.createdAt, inv1);
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'add', invoice: { lab: '공용', issueDate: '2026-12-15', vendor: '(주)제이씨가스', amount: 88000, memo: '고순도 질소' } });
+list = (r.data.state || {}).taxInvoices || [];
+const inv2 = list[0] || {};
+ok('공용 계산서 등록 · 맨 앞에 추가(unshift)', r.status === 200 && list.length === 2 && inv2.lab === '공용' && inv2.vendor === '(주)제이씨가스', list.map(x => x.vendor));
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'add', invoice: { lab: 'aeml', issueDate: '2026-12-10', vendor: '한국나노분석랩', amount: 220000, memo: 'SEM 분석' } });
+list = (r.data.state || {}).taxInvoices || [];
+const inv3 = list[0] || {};
+ok('AEML 소문자 입력 → 대문자 정규화', inv3.lab === 'AEML' && list.length === 3, inv3);
+
+/* 3) 삭제 */
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'delete', id: inv3.id });
+list = (r.data.state || {}).taxInvoices || [];
+ok('세금계산서 삭제', r.status === 200 && list.length === 2 && !list.some(x => x.id === inv3.id), list.map(x => x.id));
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'delete', id: 'nope' });
+ok('없는 계산서 삭제는 404', r.status === 404, r.status);
+r = await call('/api/admin/tax-invoice', { pin: '0000', action: 'nope' });
+ok('모르는 action 400', r.status === 400, r.status);
+
+/* 4) 학생 접수 — 증빙 0건으로 세금계산서 매칭 */
+notionCalls.length = 0; mails.length = 0; gasBodies.length = 0;
+let nextPage = 0;
+notionResponder = (url, body) => {
+  if (url === 'https://api.notion.com/v1/pages' && body) { nextPage++; return { code: 200, json: { id: 'pg-' + nextPage } }; }
+  return { code: 200, json: { in_trash: true } };
+};
+r = await call('/api/submit', {
+  studentId: 's1', pin: '1234',
+  request: { id: 'r-tax1', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비',
+    item: '(주)한샘디지텍 · PCB 기판', amount: 161700, date: '2026-12-16', taxInvoiceId: inv1.id, receipts: [], receipt: null }
+});
+const req1 = ((r.data.state || {}).requests || [])[0] || {};
+ok('증빙 0건이어도 접수 성공', r.status === 200 && r.data.ok === true && req1.id === 'r-tax1', r.status);
+ok('신청 건에 taxInvoiceInfo 저장', req1.taxInvoiceInfo && req1.taxInvoiceInfo.id === inv1.id
+  && req1.taxInvoiceInfo.vendor === '(주)한샘디지텍' && req1.taxInvoiceInfo.amount === 161700
+  && req1.taxInvoiceInfo.issueDate === '2026-12-11' && req1.taxInvoiceInfo.memo === 'PCB 기판', req1.taxInvoiceInfo);
+let matched = ((r.data.state || {}).taxInvoices || []).find(x => x.id === inv1.id) || {};
+ok('계산서가 매칭 완료로 바뀜', matched.status === '매칭 완료' && matched.matchedBy === 's1' && matched.matchedByName === '김예슬'
+  && !!matched.matchedAt && matched.requestId === 'r-tax1' && matched.projectId === 'p1', matched);
+ok('증빙은 0건 그대로', (req1.receipts || []).length === 0 && !req1.receipt, req1.receipts);
+ok('Apps Script 웹훅에 taxInvoiceInfo 전달', gasBodies.length === 1 && gasBodies[0].request && gasBodies[0].request.taxInvoiceInfo
+  && gasBodies[0].request.taxInvoiceInfo.id === inv1.id, gasBodies[0] && gasBodies[0].request && gasBodies[0].request.taxInvoiceInfo);
+const mail1 = mails[0] || {};
+ok('지메일 발송 · 첨부 없음', mails.length === 1 && !(mail1.opts && mail1.opts.attachments), mail1.opts && !!mail1.opts.attachments);
+ok('메일 본문에 세금계산서 매칭 한 줄', /세금계산서 매칭: \(주\)한샘디지텍 · 161,700원 \(2026-12-11\)/.test(mail1.body || ''), mail1.body);
+ok('메일 본문 증빙 표기 "첨부 없음"', /■ 증빙: 첨부 없음/.test(mail1.body || ''), mail1.body);
+const pageCall = notionCalls.find(c => c.url === 'https://api.notion.com/v1/pages' && c.method === 'POST');
+const ntitle = pageCall && pageCall.body && pageCall.body.properties && pageCall.body.properties['할 일'].title[0].text.content;
+const nchild = pageCall && pageCall.body && pageCall.body.children && pageCall.body.children[0].paragraph.rich_text[0].text.content;
+ok('노션 제목에 🧾 세금계산서 매칭 표시', /🧾 세금계산서 매칭/.test(ntitle || ''), ntitle);
+ok('노션 페이지 내용(자식 블록)에 세금계산서 매칭 한 줄', nchild === '세금계산서 매칭: (주)한샘디지텍 · 161,700원 (2026-12-11)', nchild);
+ok('노션 페이지 id 저장', req1.notionPageId === 'pg-1', req1.notionPageId);
+
+/* 5) 이미 매칭된 계산서는 409 */
+r = await call('/api/submit', {
+  studentId: 's2', pin: '5678',
+  request: { id: 'r-tax2', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비',
+    item: '중복 시도', amount: 161700, date: '2026-12-16', taxInvoiceId: inv1.id }
+});
+ok('이미 매칭된 계산서는 409', r.status === 409 && r.data.error === '이미 다른 청구서에 연결된 세금계산서입니다.', r.status + ' ' + r.data.error);
+r = await call('/api/state');
+matched = (r.data.state.taxInvoices || []).find(x => x.id === inv1.id) || {};
+ok('409 후에도 원래 매칭 유지', matched.status === '매칭 완료' && matched.matchedBy === 's1' && matched.requestId === 'r-tax1', matched);
+ok('409 후 신청 목록에 추가되지 않음', (r.data.state.requests || []).length === 1, (r.data.state.requests || []).map(x => x.id));
+
+/* 6) 없는 계산서 id 로 접수 */
+r = await call('/api/submit', {
+  studentId: 's2', pin: '5678',
+  request: { id: 'r-tax3', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비',
+    item: '없는 계산서', amount: 1000, date: '2026-12-16', taxInvoiceId: 'tx-nope' }
+});
+ok('없는 계산서 id 는 400', r.status === 400 && /세금계산서를 찾을 수 없습니다/.test(r.data.error), r.status + ' ' + r.data.error);
+
+/* 7) GET /api/state 가 taxInvoices 를 그대로 포함 */
+r = await call('/api/state');
+ok('GET /api/state 에 taxInvoices 포함 (그대로)', Array.isArray(r.data.state.taxInvoices) && r.data.state.taxInvoices.length === 2
+  && r.data.state.taxInvoices.some(x => x.id === inv1.id && x.status === '매칭 완료'), (r.data.state.taxInvoices || []).map(x => x.id + ':' + x.status));
+
+/* 8) POST /api/state 로 taxInvoices 없이 저장해도 서버 값 유지 */
+const stripped = JSON.parse(JSON.stringify(r.data.state));
+delete stripped.taxInvoices;
+r = await call('/api/state', { adminPin: '0000', state: stripped });
+ok('상태 저장에 taxInvoices 빠지면 서버 값 유지', Array.isArray(r.data.state.taxInvoices) && r.data.state.taxInvoices.length === 2, r.data.state.taxInvoices && r.data.state.taxInvoices.length);
+
+/* 9) 관리자 신청 삭제 → 계산서 다시 '미매칭' 복원 */
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r-tax1', action: 'delete' });
+ok('신청 삭제 성공', r.status === 200 && r.data.ok === true && (r.data.state.requests || []).length === 0, r.status);
+matched = (r.data.state.taxInvoices || []).find(x => x.id === inv1.id) || {};
+ok('삭제된 신청의 계산서가 미매칭으로 복원', matched.status === '미매칭' && matched.matchedBy === undefined
+  && matched.matchedByName === undefined && matched.matchedAt === undefined && matched.requestId === undefined && matched.projectId === undefined, matched);
+ok('복원 후 다른 학생이 다시 매칭 가능', (await call('/api/submit', {
+  studentId: 's2', pin: '5678',
+  request: { id: 'r-tax4', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비',
+    item: '(주)한샘디지텍 · PCB 기판', amount: 161700, date: '2026-12-16', taxInvoiceId: inv1.id }
+})).status === 200);
+
+/* 10) apps-script.gs 단위 — 노션/메일 매칭 표기 없을 때는 붙이지 않는다 */
+mails.length = 0; notionCalls.length = 0;
+const gasReqPlain = { id: 'g1', type: 'claim', claimType: '재료비', category: '연구재료비', item: '일반 청구', amount: 5000, date: '2026-12-16' };
+let out = gasCall({ type: 'submit', request: gasReqPlain, student: { name: '김예슬', lab: 'SMPL', labName: 'SMPL' }, project: { name: '과제', number: 'N-1' } });
+const plainMail = mails[0] || {};
+const plainPage = notionCalls.find(c => c.url === 'https://api.notion.com/v1/pages');
+ok('taxInvoiceInfo 없으면 메일에 매칭 줄 없음', !/세금계산서 매칭/.test(plainMail.body || ''), plainMail.body);
+ok('taxInvoiceInfo 없으면 노션에 자식 블록·제목 표시 없음', !(plainPage.body.children) && !/🧾 세금계산서 매칭/.test(JSON.stringify(plainPage.body.properties)), plainPage.body);
+
+const passed = log.filter(x => x.startsWith('PASS')).length;
+const failed = log.filter(x => x.startsWith('FAIL')).length;
+document.getElementById('out').textContent = 'RESULT ' + passed + ' passed, ' + failed + ' failed\n\n' + log.join('\n');
+window.__done = true;
+window.__fail = failed;
+</script>
+</body>
+</html>

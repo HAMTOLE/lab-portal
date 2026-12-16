@@ -14,6 +14,7 @@
  *   POST /api/submit         학생 신청 접수 → 지메일·노션 전달
  *   POST /api/receipt        출장 후 증빙 후첨·교체 → 지메일·노션 전달 (본인 건 · 정산 전만)
  *   POST /api/admin/settle   관리자 확정/승인/반려/삭제 (삭제 시 노션 할 일도 함께 삭제)
+ *   POST /api/admin/tax-invoice  관리자 세금계산서 등록(add)/삭제(delete) (state.taxInvoices)
  */
 
 const STATE_KEY = 'portal-state';
@@ -39,7 +40,11 @@ function json(body, status, env) {
 async function loadState(env) {
   const raw = await env.LAB_PORTAL_KV.get(STATE_KEY);
   if (!raw) return null;
-  try { return JSON.parse(raw); } catch (e) { return null; }
+  try {
+    const state = JSON.parse(raw);
+    if (state && !Array.isArray(state.taxInvoices)) state.taxInvoices = [];
+    return state;
+  } catch (e) { return null; }
 }
 
 async function saveState(env, state) {
@@ -227,6 +232,10 @@ async function handleRequest(request, env) {
       if (!body.state || !body.state.projects) return json({ ok: false, error: 'state.projects 가 필요합니다' }, 400, env);
       // 첨부 원본·노션 링크는 기존 상태에 있던 것을 유지 (상태 저장 시 빠뜨리는 경우 대비)
       if (state) {
+        // 세금계산서 목록은 전용 라우트로 관리 — 상태 저장에 빠졌으면 서버 값을 그대로 둔다
+        if (!Array.isArray(body.state.taxInvoices) && Array.isArray(state.taxInvoices)) {
+          body.state.taxInvoices = state.taxInvoices;
+        }
         (body.state.requests || []).forEach(function (r) {
           const old = (state.requests || []).find(function (x) { return x.id === r.id; });
           restoreReceiptData(old, r);
@@ -269,6 +278,29 @@ async function handleRequest(request, env) {
         req.studentId = stu.id;          // 신원은 서버 기준으로 고정
         req.studentName = stu.name;
         req.status = '대기';
+
+        // 세금계산서 매칭 — req.taxInvoiceId 가 있으면 계산서를 '매칭 완료'로 바꾸고 정보를 신청 건에 담는다
+        if (req.taxInvoiceId) {
+          state.taxInvoices = Array.isArray(state.taxInvoices) ? state.taxInvoices : [];
+          const inv = state.taxInvoices.find(function (x) { return x.id === req.taxInvoiceId; });
+          if (!inv) return json({ ok: false, error: '세금계산서를 찾을 수 없습니다' }, 400, env);
+          if (inv.status === '매칭 완료') {
+            return json({ ok: false, error: '이미 다른 청구서에 연결된 세금계산서입니다.' }, 409, env);
+          }
+          inv.status = '매칭 완료';
+          inv.matchedBy = stu.id;
+          inv.matchedByName = stu.name;
+          inv.matchedAt = new Date().toISOString();
+          inv.requestId = req.id;
+          inv.projectId = req.projectId;
+          req.taxInvoiceInfo = {
+            id: inv.id,
+            issueDate: inv.issueDate,
+            vendor: inv.vendor,
+            amount: inv.amount,
+            memo: inv.memo || ''
+          };
+        }
         if (req.type === 'travel') { req.amount = null; }  // 출장비는 금액 없이 접수
         // 증빙은 배열(receipts) 우선 · 예전 단일 receipt 도 함께 채워 둔다
         const list = receiptsOf(req);
@@ -355,6 +387,18 @@ async function handleRequest(request, env) {
         r.settledAt = now;
       } else if (body.action === 'delete') {
         removedNotionIds = notionPageIdsOf(r);   // 지우기 전에 노션 행 id 를 챙겨 둔다
+        // 이 신청에 연결된 세금계산서가 있으면 다시 '미매칭'으로 되돌린다
+        if (r.taxInvoiceId && Array.isArray(state.taxInvoices)) {
+          const inv = state.taxInvoices.find(function (x) { return x.id === r.taxInvoiceId; });
+          if (inv) {
+            inv.status = '미매칭';
+            delete inv.matchedBy;
+            delete inv.matchedByName;
+            delete inv.matchedAt;
+            delete inv.requestId;
+            delete inv.projectId;
+          }
+        }
         state.requests.splice(idx, 1);
       } else {
         return json({ ok: false, error: '알 수 없는 action 입니다' }, 400, env);
@@ -386,6 +430,55 @@ async function handleRequest(request, env) {
         }
       }
       return json({ ok: true, state: stripBigReceipt(state), notion: notion }, 200, env);
+    }
+
+    if (path === '/api/admin/tax-invoice' && request.method === 'POST') {
+      let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 본문이 필요합니다' }, 400, env); }
+      const state = await loadState(env);
+      if (!state) return json({ ok: false, error: '포털 상태가 아직 Worker에 없습니다' }, 409, env);
+      if (!adminOk(state, body.pin)) return json({ ok: false, error: '관리자 PIN이 맞지 않습니다' }, 401, env);
+      state.taxInvoices = Array.isArray(state.taxInvoices) ? state.taxInvoices : [];
+
+      if (body.action === 'add') {
+        const inv = body.invoice || {};
+        const labRaw = String(inv.lab || '').trim();
+        const isCommon = labRaw.toUpperCase() === '공용' || labRaw.toUpperCase() === 'COMMON';
+        const labIds = (state.labs || []).map(function (l) { return String(l.id).toUpperCase(); });
+        const lab = isCommon ? '공용' : labRaw.toUpperCase();
+        const issueDate = String(inv.issueDate || '').trim();
+        const vendor = String(inv.vendor || '').trim();
+        const amount = Number(String(inv.amount == null ? '' : inv.amount).replace(/[^0-9]/g, ''));
+        const memo = String(inv.memo || '').trim();
+        if (!lab || (!isCommon && labIds.indexOf(lab) < 0)) return json({ ok: false, error: '연구실 구분을 선택하세요' }, 400, env);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate)) return json({ ok: false, error: '발행일은 YYYY-MM-DD 형식으로 입력하세요' }, 400, env);
+        if (!vendor) return json({ ok: false, error: '거래처(공급자)를 입력하세요' }, 400, env);
+        if (!amount || amount <= 0) return json({ ok: false, error: '금액(원)을 입력하세요' }, 400, env);
+        const record = {
+          id: 'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          lab: lab,
+          issueDate: issueDate,
+          vendor: vendor,
+          amount: amount,
+          memo: memo,
+          status: '미매칭',
+          createdAt: new Date().toISOString()
+        };
+        state.taxInvoices.unshift(record);
+        await saveState(env, state);
+        return json({ ok: true, state: stripBigReceipt(state) }, 200, env);
+      }
+
+      if (body.action === 'delete') {
+        const id = String(body.id || '').trim();
+        if (!id) return json({ ok: false, error: 'id 가 필요합니다' }, 400, env);
+        const idx = state.taxInvoices.findIndex(function (x) { return x.id === id; });
+        if (idx < 0) return json({ ok: false, error: '세금계산서를 찾을 수 없습니다' }, 404, env);
+        state.taxInvoices.splice(idx, 1);
+        await saveState(env, state);
+        return json({ ok: true, state: stripBigReceipt(state) }, 200, env);
+      }
+
+      return json({ ok: false, error: '알 수 없는 action 입니다' }, 400, env);
     }
 
     if (path === '/' || path === '/health') {

@@ -404,6 +404,103 @@
     table.tbl{min-width:700px}
     .login-card{border-radius:15px}
   }
+/* =====================================================================
+   세금계산서 매칭 시안 전용 추가 스타일 (기존 포털 토큰·컴포넌트 위에 얹음)
+   ===================================================================== */
+.lab-badge.all{background:#f1f5f9;color:#475569;border-color:#dbe2ec}
+.tab .muted{font-weight:650;color:#8493a9}
+.tab.active .muted{color:var(--muted)}
+
+/* ---------- 관리자: 새 세금계산서 등록 ---------- */
+.tax-reg-form .type-row{margin-bottom:0}
+.tax-reg-grid{display:grid;grid-template-columns:150px minmax(0,1fr) 160px;gap:12px 14px;align-items:end;margin-top:12px}
+.tax-reg-grid .field{margin:0}
+.tax-reg-grid .span2{grid-column:span 2}
+.tax-reg-grid .money-in{text-align:right;font-weight:750;font-variant-numeric:tabular-nums}
+.tax-reg-grid #tx-add-btn{width:100%;height:42px;padding:0 14px}
+
+/* ---------- 관리자: 목록 ---------- */
+.tax-list{display:grid;gap:8px}
+.tax-item{display:grid;grid-template-columns:44px minmax(0,1.1fr) 92px minmax(0,1fr) auto auto auto;gap:8px 10px;align-items:center;
+  border:1px solid var(--line);border-radius:11px;padding:10px 14px;background:#fff;font-size:12.5px;color:var(--ink2);min-width:0}
+.tax-item > *{min-width:0}
+.tx-date{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tx-vendor{font-weight:800;color:var(--ink);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx-amt{font-weight:800;color:var(--ink);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tx-memo{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tax-item .tag{white-space:nowrap}
+.tax-item.matched{grid-template-columns:44px minmax(0,1.1fr) 92px minmax(0,1fr) auto auto;background:#fbfefc;border-color:#d5eee3}
+.tax-item .btn{padding:5px 9px}
+.tax-item .btn.armed{padding:5px 8px}
+
+/* ---------- 학생: 주인 찾는 세금계산서 선택 박스 ---------- */
+.tax-pick{border:1.5px solid #b9cdf5;background:linear-gradient(180deg,#f7faff 0%,#edf3ff 100%);border-radius:12px;padding:13px 14px;margin-bottom:12px}
+.tph-title{font-size:13.5px;font-weight:800;color:#15305f;letter-spacing:-.01em;line-height:1.4;word-break:keep-all}
+.tph-desc{font-size:11.5px;color:#51678d;font-weight:600;margin-top:3px;line-height:1.5;word-break:keep-all}
+.tax-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tax-opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:11px;
+  padding:10px 12px;cursor:pointer;font-family:inherit;color:var(--ink2);min-width:0;transition:border-color .15s,box-shadow .15s,background .15s}
+.tax-opt:hover{border-color:#b7c9ea;background:#fbfdff}
+.tax-opt.selected{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.13)}
+.radio-dot{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid #b7c3d6;background:#fff;display:inline-flex;align-items:center;justify-content:center}
+.tax-opt.selected .radio-dot{border-color:var(--blue);background:var(--blue)}
+.tax-opt.selected .radio-dot::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff}
+.to-body{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.to-row1{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.to-vendor{font-weight:800;color:var(--ink);font-size:13px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.to-date{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;margin-right:3px}
+.to-amt{font-weight:800;font-size:13px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tax-opt.selected .to-amt{color:var(--blue-dark)}
+.to-row2{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:650;min-width:0}
+.to-memo{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tax-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+.tax-actions .btn{background:#fff}
+.tax-actions .btn[disabled]{opacity:.45;cursor:default}
+.tax-linked{display:flex;align-items:flex-start;gap:7px;background:var(--green-soft);border:1px solid #b9e6d3;color:#076a47;border-radius:10px;
+  padding:9px 12px;font-size:12.5px;font-weight:750;margin-bottom:12px;line-height:1.5;word-break:keep-all}
+.tax-linked .tl-ico{flex:0 0 auto;width:17px;height:17px;border-radius:50%;background:#0e9f6e;color:#fff;font-size:11px;font-weight:900;
+  display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.tax-linked .tl-sub{font-weight:650;color:#2c7a5d}
+.claim-grid .field{margin-bottom:0}
+.card-head-inline{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card-head-inline .card-sub{margin-top:0}
+
+/* ---------- 관리자 화면(960px) 압축 ---------- */
+.page-tight{padding-top:12px}
+.page-tight .card{padding:15px 20px;margin-bottom:12px}
+.page-tight .card-head{margin-bottom:10px}
+.page-tight .adm-bar.row2{margin-top:8px;padding-top:10px}
+
+/* ---------- 모바일 ---------- */
+@media (max-width:760px){
+  .page-tight{padding-top:12px}
+  .page-tight .card{padding:12px 14px;margin-bottom:12px}
+  .page-tight .pill-row{margin-bottom:10px !important}
+  .tax-reg-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .tax-reg-grid .span2{grid-column:1/-1}
+  .tax-reg-grid #tx-add-btn{grid-column:1/-1}
+  .tax-opts{grid-template-columns:1fr}
+  .tax-item{grid-template-columns:auto 1fr auto;grid-template-areas:"date vendor amt" "memo memo memo" "lab state del";gap:5px 8px;padding:10px 12px}
+  .tx-date{grid-area:date}
+  .tx-vendor{grid-area:vendor;white-space:normal}
+  .tx-amt{grid-area:amt}
+  .tx-memo{grid-area:memo;white-space:normal}
+  .tax-item .lab-badge{grid-area:lab;justify-self:start}
+  .tax-item .tag{grid-area:state;justify-self:start}
+  .tax-item .btn{grid-area:del;justify-self:end}
+  .tax-item.matched{grid-template-columns:auto 1fr auto;grid-template-areas:"date vendor amt" "memo memo memo" "lab state state"}
+
+  .claim-card .card-head{margin-bottom:8px}
+  .claim-card .req-pills{margin-bottom:10px}
+  .tax-pick{padding:10px 12px;margin-bottom:8px}
+  .tph-desc{display:none}
+  .tax-opts{margin-top:8px;gap:7px}
+  .tax-opt{padding:8px 11px}
+  .tax-actions{margin-top:6px}
+  .tax-linked{margin-bottom:8px;padding:7px 11px;font-size:12.5px}
+  .claim-grid{grid-template-columns:1.25fr .75fr;gap:10px 12px}
+  .claim-card .btn-block{margin-top:10px !important}
+}
 </style>
 </head>
 <body>
@@ -506,7 +603,8 @@ function defaultState(){
       { id:'r8', date:'2026-12-09', studentId:'s9', projectId:'p3', type:'claim', category:'연구재료비',
         item:'기관 세정 시약 (AEML 예시)', amount:238000, status:'대기',
         receipt:{ name:'시약_거래명세서_예시.pdf', mime:'application/pdf', demo:true } }
-    ]
+    ],
+    taxInvoices: []
   };
 }
 
@@ -545,16 +643,23 @@ let ui = {
   draft: newDraft('travel'),
   pendingFile: null,         // {requestId, mode:'add'|'replace'} 증빙 추가·교체 대상
   confirmDelete: null,       // {id, at} 삭제 버튼 두 번 누르기 확인 — window.confirm 이 막히는 인앱 브라우저 대응
+  taxLab: '공용',            // 관리자 > 세금계산서 관리: 새 계산서 연구실 구분
+  taxDate: todayStr(),       // 새 계산서 발행일
+  taxVendor: '',
+  taxAmount: '',
+  taxMemo: '',
+  taxArmed: null,            // {id, at} 세금계산서 삭제 두 번 누르기 확인
   backendMsg: ''
 };
 let busy = false;
 let confirmDeleteTimer = null;
+let taxDeleteTimer = null;
 const CONFIRM_DELETE_MS = 3000;
 
 function newDraft(type){
   const t = type || 'travel';
   return { type:t, category:'', item:'', amount:'', place:'', purpose:'', startDate:'', endDate:'',
-           travelType:'', note:'', files:[] };
+           travelType:'', note:'', files:[], taxInvoiceId:'' };
 }
 function readSession(){
   try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch(e){ return null; }
@@ -616,6 +721,46 @@ function labOf(id){ return (S.labs || []).find(l => l.id === id) || { id:id||'SM
 function labBadge(id){
   const l = labOf(id);
   return '<span class="lab-badge' + (l.id === 'AEML' ? ' aeml' : '') + '">' + esc(l.name) + '</span>';
+}
+
+/* ---------------------- 세금계산서 매칭 ---------------------- */
+function taxInvoices(){ return Array.isArray(S && S.taxInvoices) ? S.taxInvoices : []; }
+function isUnmatchedTax(inv){ return !!inv && (inv.status || '미매칭') === '미매칭'; }
+function unmatchedTax(){ return taxInvoices().filter(isUnmatchedTax); }
+function matchedTax(){ return taxInvoices().filter(i => i && i.status === '매칭 완료'); }
+const taxDate = s => s ? String(s).slice(5, 10).replace('-', '.') : '—';
+function taxLabBadge(lab){
+  if(!lab || String(lab).toUpperCase() === '공용') return '<span class="lab-badge all">공용</span>';
+  return labBadge(lab);
+}
+function taxLabPass(invLab, labId){
+  if(!labId || labId === ALL_LAB) return true;
+  return String(invLab || '').toUpperCase() === '공용' || inLab(labId, invLab);
+}
+/* 학생이 고를 수 있는 미매칭 계산서 = 소속 연구실(또는 배정 과제 연구실)과 같거나 '공용' */
+function studentLabs(stu){
+  const ids = [];
+  if(stu && stu.lab) ids.push(String(stu.lab).toUpperCase());
+  const plab = portalLab();
+  ((stu && stu.projects) || []).forEach(function(pid){
+    const pr = projectOf(pid);
+    if(!pr || !pr.lab) return;
+    if(plab && !inLab(plab, pr.lab)) return;
+    const id = String(pr.lab).toUpperCase();
+    if(ids.indexOf(id) < 0) ids.push(id);
+  });
+  return ids;
+}
+function eligibleTaxFor(stu){
+  const labs = studentLabs(stu);
+  return unmatchedTax().filter(function(inv){
+    const l = String(inv.lab || '').toUpperCase();
+    return l === '공용' || labs.indexOf(l) >= 0;
+  });
+}
+function taxLinkedLine(t){
+  if(!t || !t.vendor) return '';
+  return '세금계산서 매칭: ' + t.vendor + ' · ' + wonWon(t.amount) + ' (' + (t.issueDate || '') + ')';
 }
 
 /* ---------- 연구실 구분 ----------
@@ -776,7 +921,12 @@ async function api(path, body){
     body: JSON.stringify(body || {})
   });
   let data = null;
-  try { data = await res.json(); } catch(e){ throw new Error('응답을 해석할 수 없습니다 (HTTP ' + res.status + ')'); }
+  try { data = await res.json(); }
+  catch(e){
+    const err = new Error('응답을 해석할 수 없습니다 (HTTP ' + res.status + ')');
+    err.status = res.status;          // 구 Worker(404 HTML 등)를 화면에서 구분하기 위해
+    throw err;
+  }
   if(!res.ok || data.ok === false){
     const err = new Error((data && data.error) || ('HTTP ' + res.status));
     err.status = res.status;          // 403·409 같은 서버 거부를 화면에서 구분하기 위해
@@ -886,7 +1036,7 @@ function viewStudent(stu){
 
   return topbar('STUDENT',
       '<span class="user-chip">' + esc(stu.name) + '<span class="lab">' + esc(labOf(stu.lab).name) + '</span></span>' + topButtons(true))
-    + '<div class="wrap" style="padding-top:18px">'
+    + '<div class="wrap page-tight">'
     +   '<div class="pill-row" style="margin-bottom:12px">'
     +     projects.map(pr =>
             '<button class="pill' + (pr.id === p.id ? ' active' : '') + '" data-action="select-project" data-id="' + esc(pr.id) + '">'
@@ -923,8 +1073,11 @@ function viewStudent(stu){
     +   '</div>'
 
     /* 청구 작성 */
-    +   '<div class="card">'
-    +     '<div class="card-head"><div><h2 class="card-title">청구 / 출장 신청서 작성</h2></div>'
+    +   '<div class="card claim-card">'
+    +     '<div class="card-head' + (ui.draft.type === 'travel' ? '' : ' claim-head') + '">'
+    +       (ui.draft.type === 'travel'
+              ? '<div><h2 class="card-title">출장 신청서 작성</h2></div>'
+              : '<div class="card-head-inline"><h2 class="card-title">청구서 작성</h2><span class="card-sub">재료비 / 분석료 청구 · ' + esc(ui.draft.type) + ' 선택됨</span></div>')
     +       (ui.draft.type === 'travel' ? '<span class="travel-note">출장비는 금액 입력 없음 · 다녀와서 정산</span>' : '') + '</div>'
     +     '<div class="req-pills">'
     +       reqPill('travel', '출장비 (신청)')
@@ -947,6 +1100,63 @@ function reqPill(type, label){
   const isTravel = type === 'travel';
   return '<button class="req-pill' + (ui.draft.type === type ? ' active' : '') + (isTravel && ui.draft.type === type ? ' travel' : '') + '"'
     + ' data-action="set-type" data-type="' + esc(type) + '">' + esc(label) + '</button>';
+}
+
+/* 학생 청구서: 주인 찾는 세금계산서 선택 */
+function pickTax(id){
+  const inv = eligibleTaxFor(curStudent()).find(i => i.id === id);
+  if(!inv) return;
+  ui.draft.taxInvoiceId = inv.id;
+  ui.draft.item = inv.vendor + (inv.memo ? ' · ' + inv.memo : '');
+  ui.draft.amount = moneyStr(inv.amount);
+  render();
+}
+function clearTax(){
+  if(!ui.draft.taxInvoiceId) return;
+  ui.draft.taxInvoiceId = '';
+  ui.draft.item = '';
+  ui.draft.amount = '';
+  render();
+}
+function manualTax(){
+  ui.draft.taxInvoiceId = '';
+  ui.draft.item = '';
+  ui.draft.amount = '';
+  render();
+  const el = document.getElementById('cf-item');
+  if(el) el.focus();
+}
+function taxPickerBox(stu){
+  const list = eligibleTaxFor(stu);
+  if(!list.length) return '';
+  const selId = ui.draft.taxInvoiceId;
+  const selInv = selId ? list.find(i => i.id === selId) : null;
+  const opts = list.map(inv => {
+    const on = inv.id === selId;
+    return '<button type="button" class="tax-opt' + (on ? ' selected' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-action="pick-tax" data-id="' + esc(inv.id) + '">'
+      + '<span class="radio-dot" aria-hidden="true"></span>'
+      + '<span class="to-body">'
+      +   '<span class="to-row1">'
+      +     '<span class="to-vendor"><span class="to-date">' + taxDate(inv.issueDate) + '</span> · ' + esc(inv.vendor) + '</span>'
+      +     '<span class="to-amt">' + wonWon(inv.amount) + '</span>'
+      +   '</span>'
+      +   '<span class="to-row2"><span class="to-memo">' + esc(inv.memo || '메모 없음') + '</span>' + taxLabBadge(inv.lab) + '</span>'
+      + '</span>'
+      + '</button>';
+  }).join('');
+  return '<div class="tax-pick" id="tax-pick">'
+    + '<div class="tph-title">🧾 주인 찾는 세금계산서 <span style="color:var(--blue-dark)">(' + list.length + '건)</span> — 본인 건이면 선택하세요</div>'
+    + '<div class="tph-desc">관리자가 등록한 계산서 중 주인이 정해지지 않은 건이에요. 내 건을 고르면 거래처·금액이 자동으로 채워집니다.</div>'
+    + '<div class="tax-opts" role="radiogroup" aria-label="주인 찾는 세금계산서">' + opts + '</div>'
+    + '<div class="tax-actions">'
+    +   '<button type="button" class="btn btn-sm" data-action="tax-manual">직접 입력</button>'
+    +   '<button type="button" class="btn btn-sm" data-action="tax-clear"' + (selInv ? '' : ' disabled') + '>선택 해제</button>'
+    + '</div>'
+    + '</div>'
+    + (selInv
+        ? '<div class="tax-linked" id="tax-linked"><span class="tl-ico">✓</span>'
+          + '<span><b>선택한 세금계산서가 연결됐어요</b> <span class="tl-sub">· ' + esc(selInv.vendor) + ' · ' + taxDate(selInv.issueDate) + '</span></span></div>'
+        : '');
 }
 
 function claimForm(p, stats){
@@ -989,7 +1199,15 @@ function claimForm(p, stats){
     const cat = fixed ? fixed.category : '';
     const docs = needDocsFor(p, d.type);
     const optionalItem = d.type === '재료비';
-    fields = '<div class="form-grid">'
+    const stu = curStudent();
+    // 고른 계산서가 더 이상 미매칭 목록에 없으면(다른 청구서에 매칭됨 등) 선택만 푼다
+    if(d.taxInvoiceId && !eligibleTaxFor(stu).some(i => i.id === d.taxInvoiceId)) d.taxInvoiceId = '';
+    const pick = taxPickerBox(stu);
+    fields = pick + '<div class="form-grid claim-grid">'
+      + '<div class="field"><label for="cf-item">품목 / 거래처</label>'
+      +   '<input type="text" id="cf-item" data-draft="item" value="' + esc(d.item) + '" placeholder="예) ' + (d.type === '분석료' ? '한국나노분석랩 · SEM 분석' : '(주)한샘디지텍 · PCB 기판') + '" /></div>'
+      + '<div class="field"><label for="cf-amount">금액 (원)</label>'
+      +   '<input type="text" id="cf-amount" inputmode="numeric" autocomplete="off" data-money="1" data-draft="amount" value="' + esc(moneyStr(d.amount)) + '" placeholder="예) 161,700" /></div>'
       + '<div class="field full"><label>' + esc(d.type) + ' 세목 · 남은 잔액</label>'
       +   (fixed
           ? '<div class="cat-fixed"><span class="cf-name"><span class="k">세목</span>' + esc(cat) + '</span>'
@@ -997,10 +1215,6 @@ function claimForm(p, stats){
           : '<div class="guide-box alert"><span class="ico">!</span><span>이 과제에 등록된 세목이 없습니다. 관리자에게 문의하세요.</span></div>')
       + '</div>'
       + '<div class="field full"><div class="guide-box docs"><span class="ico">✓</span><span>' + esc(docs) + '</span></div></div>'
-      + '<div class="field"><label>금액 (원)</label>'
-      +   '<input type="text" inputmode="numeric" autocomplete="off" data-money="1" data-draft="amount" value="' + esc(moneyStr(d.amount)) + '" placeholder="예) 320,000" /></div>'
-      + '<div class="field"><label>품목 / 내용' + (optionalItem ? ' <span class="muted" style="font-weight:600">(선택 — 증빙만 있으면 비워도 됩니다)</span>' : '') + '</label>'
-      +   '<input type="text" data-draft="item" value="' + esc(d.item) + '" placeholder="예) ' + (d.type === '분석료' ? 'XRD 시험분석 의뢰' : '합성 다이아몬드 시편 제작') + '" /></div>'
       + '<div class="field full"><label>증빙 서류 첨부 <span class="muted" style="font-weight:600">(' + (d.type === '분석료' ? '시험분석의뢰서·거래명세서·시험성적서·데이터' : '거래명세서' + (p && p.materialPhoto ? '·실물 사진' : '')) + ' · 최대 ' + MAX_FILES + '개)</span></label>'
       +   fileBox(files, '영수증·거래명세서·견적서(PDF/사진)') + '</div>'
       + '</div>';
@@ -1101,17 +1315,20 @@ function reqRow(r, viewer){
   const recs = receiptsOf(r);
   const amount = r.amount == null ? '<span class="pending">금액 미정</span>' : wonWon(r.amount);
   const tt = isTravel ? String(r.travelType || '').trim() : '';
+  const tax = r.taxInvoiceInfo || null;
+  const taxSub = tax ? '<span class="sub">🧾 ' + esc(taxLinkedLine(tax)) + '</span>' : '';
   /* 과제명은 그룹 헤더에 있으므로 내역 줄에서는 내용만 보여 준다 */
   const detail = isTravel
     ? esc(r.place || '장소 미정') + '<span class="sub">' + (tt ? esc(tt) + ' · ' : '') + esc(travelLabel(r))
         + (r.purpose ? ' · ' + esc(r.purpose) : '') + (r.note ? ' · 기타: ' + esc(r.note) : '') + '</span>'
-    : esc(r.item || (claimTypeOf(r) === '재료비' ? '재료비 (증빙 첨부)' : r.category));
+    : esc(r.item || (claimTypeOf(r) === '재료비' ? '재료비 (증빙 첨부)' : r.category)) + taxSub;
 
   let state = '';
   if(r.status === '대기') state += '<span class="tag tag-wait">' + (isTravel ? '출장 접수' : '접수 대기') + '</span>';
   else if(r.status === '확정') state += '<span class="tag tag-ok">금액 확정</span>';
   else if(r.status === '승인') state += '<span class="tag tag-ok">정산 완료</span>';
   else if(r.status === '반려') state += '<span class="tag tag-no">반려</span>';
+  if(tax) state += '<span class="tag tag-file">🧾 세금계산서 매칭</span>';
 
   /* 증빙 추가·교체는 ‘본인 신청 건’ 이면서 정산 전(대기·확정)일 때만 열어 준다.
      다른 학생 건이나 승인(정산 완료)·반려 건은 미리보기 배지만 보인다. */
@@ -1287,7 +1504,10 @@ function exportMatrixCsv(){
 function labTabBtn(labId){
   const active = (ui.adminLab || ALL_LAB) === labId;
   const l = labId === ALL_LAB ? null : labOf(labId);
-  const cnt = pendingCount(labId);
+  // 세금계산서 관리 탭에서는 연구실별 '미매칭 계산서' 수, 나머지 탭에서는 '대기 신청' 수를 보여 준다
+  const cnt = ui.adminTab === 'tax'
+    ? unmatchedTax().filter(inv => taxLabPass(inv.lab, labId)).length
+    : pendingCount(labId);
   return '<button class="lab-tab' + (active ? ' active' : '') + '" data-action="admin-lab" data-lab="' + esc(labId) + '"'
     + ' title="' + esc(l ? l.name + ' · ' + l.professor : '두 연구실 전체') + '">'
     + '<span class="nm">' + esc(l ? l.name : '전체') + '</span>'
@@ -1302,28 +1522,106 @@ function viewAdmin(){
   const doneThisMonth = (S.requests || []).filter(r => (r.status === '승인' || r.status === '확정')
     && inLab(labId, reqLab(r)) && monthKey(r.settledAt || r.date) === monthKey(todayStr()));
   const labIds = [ALL_LAB].concat((S.labs || []).map(l => l.id));
+  const taxPending = unmatchedTax().filter(inv => taxLabPass(inv.lab, labId)).length;
+  const tab = ui.adminTab || 'intake';
   return topbar('ADMIN',
       '<span class="user-chip">조은비<span class="lab">관리자</span></span>'
       + '<button class="btn" data-action="open-reg">연구비 규정 바로가기 ↗</button>'
       + '<button class="btn" data-action="logout">로그아웃</button>')
-    + '<div class="wrap" style="padding-top:16px">'
-    +   '<div class="card" style="padding:14px 16px">'
+    + '<div class="wrap page-tight">'
+    +   '<div class="card">'
     +     '<div class="adm-bar">'
     +       '<span class="small muted" style="font-weight:800">연구실</span>'
     +       '<div class="lab-tabs" id="admin-lab-tabs">' + labIds.map(labTabBtn).join('') + '</div>'
     +       '<span class="small muted" style="margin-left:auto"><span id="sync-badge"></span></span>'
     +     '</div>'
-    +     '<div class="adm-bar" style="margin-top:11px;border-top:1px dashed #e7ecf5;padding-top:12px">'
+    +     '<div class="adm-bar row2" style="border-top:1px dashed #e7ecf5">'
     +       '<div class="tabs">'
-    +         '<button class="tab' + (ui.adminTab === 'intake' ? ' active' : '') + '" data-action="admin-tab" data-tab="intake">접수 · 정산 처리 <span class="muted">(기본)</span></button>'
-    +         '<button class="tab' + (ui.adminTab === 'settings' ? ' active' : '') + '" data-action="admin-tab" data-tab="settings">과제 · 세목 · 학생 설정</button>'
+    +         '<button class="tab' + (tab === 'intake' ? ' active' : '') + '" data-action="admin-tab" data-tab="intake">접수 · 정산 처리 <span class="muted">(기본)</span></button>'
+    +         '<button class="tab' + (tab === 'tax' ? ' active' : '') + '" data-action="admin-tab" data-tab="tax">🧾 세금계산서 관리 <span class="muted">(' + taxPending + ')</span></button>'
+    +         '<button class="tab' + (tab === 'settings' ? ' active' : '') + '" data-action="admin-tab" data-tab="settings">과제 · 세목 · 학생 설정</button>'
     +       '</div>'
     +       '<span class="small muted" style="margin-left:auto" id="admin-lab-scope">'
     +         (labId === ALL_LAB ? '두 연구실 전체 보기' : esc(labOf(labId).name) + ' · ' + esc(labOf(labId).professor) + ' 기준') + '</span>'
     +     '</div>'
     +   '</div>'
-    +   (ui.adminTab === 'intake' ? adminIntake(pending, doneThisMonth, labId) : adminSettings(labId))
-    +   matrixCard((S.projects || []).filter(p => inLab(labId, p.lab)))
+    +   (tab === 'intake' ? adminIntake(pending, doneThisMonth, labId)
+        : tab === 'tax' ? adminTax(labId)
+        : adminSettings(labId))
+    +   (tab === 'tax' ? '' : matrixCard((S.projects || []).filter(p => inLab(labId, p.lab))))
+    + '</div>';
+}
+
+/* ---------------- 관리자: 🧾 세금계산서 관리 탭 ---------------- */
+function taxRegisterCard(){
+  const choices = [['공용', '전체 공용']].concat((S.labs || []).map(l => [l.id, l.name]));
+  const curLab = choices.some(c => c[0] === ui.taxLab) ? ui.taxLab : '공용';
+  return '<div class="card">'
+    + '<div class="card-head"><div><h2 class="card-title">새 세금계산서 등록</h2>'
+    +   '<div class="card-sub">받은 세금계산서의 텍스트 정보만 적어 두면 학생 화면의 「주인 찾는 세금계산서」에 바로 뜹니다.</div></div></div>'
+    + '<form id="tax-add-form" class="tax-reg-form" autocomplete="off">'
+    +   '<div class="field"><label>연구실 구분</label>'
+    +     '<div class="type-row">' + choices.map(([v, l]) =>
+            '<button type="button" class="type-btn' + (curLab === v ? ' active' : '') + '" data-action="tx-lab" data-lab="' + esc(v) + '">' + esc(l) + '</button>').join('') + '</div>'
+    +   '</div>'
+    +   '<div class="tax-reg-grid">'
+    +     '<div class="field"><label for="tx-date">발행일</label>'
+    +       '<input type="text" id="tx-date" data-taxfield="taxDate" inputmode="numeric" maxlength="10" value="' + esc(ui.taxDate) + '" placeholder="예) 2026-12-16" /></div>'
+    +     '<div class="field"><label for="tx-vendor">거래처(공급자)</label>'
+    +       '<input type="text" id="tx-vendor" data-taxfield="taxVendor" value="' + esc(ui.taxVendor) + '" placeholder="예) (주)한샘디지텍" /></div>'
+    +     '<div class="field"><label for="tx-amount">금액(원)</label>'
+    +       '<input type="text" id="tx-amount" data-taxfield="taxAmount" data-money="1" class="money-in" inputmode="numeric" value="' + esc(ui.taxAmount) + '" placeholder="예) 161,700" /></div>'
+    +     '<div class="field span2"><label for="tx-memo">품목 / 메모 <span class="muted" style="font-weight:600">(선택)</span></label>'
+    +       '<input type="text" id="tx-memo" data-taxfield="taxMemo" value="' + esc(ui.taxMemo) + '" placeholder="예) PCB 기판 제작" /></div>'
+    +     '<button type="submit" class="btn btn-primary" id="tx-add-btn">+ 세금계산서 등록</button>'
+    +   '</div>'
+    + '</form>'
+    + '</div>';
+}
+
+function taxItemRow(inv){
+  const armed = ui.taxArmed && ui.taxArmed.id === inv.id;
+  return '<div class="tax-item" data-id="' + esc(inv.id) + '">'
+    + '<span class="tx-date">' + taxDate(inv.issueDate) + '</span>'
+    + '<span class="tx-vendor" title="' + esc(inv.vendor) + '">' + esc(inv.vendor) + '</span>'
+    + '<span class="tx-amt">' + wonWon(inv.amount) + '</span>'
+    + '<span class="tx-memo" title="' + esc(inv.memo || '') + '">' + esc(inv.memo || '—') + '</span>'
+    + taxLabBadge(inv.lab)
+    + '<span class="tag tag-wait">대기중</span>'
+    + '<button type="button" class="btn btn-sm btn-ghost danger' + (armed ? ' armed' : '') + '" data-action="del-tax" data-id="' + esc(inv.id) + '">'
+    +   (armed ? '정말 삭제?' : '삭제') + '</button>'
+    + '</div>';
+}
+
+function taxItemMatched(inv){
+  const who = inv.matchedByName || inv.matchedBy || '';
+  return '<div class="tax-item matched" data-id="' + esc(inv.id) + '">'
+    + '<span class="tx-date">' + taxDate(inv.issueDate) + '</span>'
+    + '<span class="tx-vendor" title="' + esc(inv.vendor) + '">' + esc(inv.vendor) + '</span>'
+    + '<span class="tx-amt">' + wonWon(inv.amount) + '</span>'
+    + '<span class="tx-memo" title="' + esc(inv.memo || '') + '">' + esc(inv.memo || '—') + '</span>'
+    + taxLabBadge(inv.lab)
+    + '<span class="tag tag-ok">매칭 완료: ' + esc(who) + ' · ' + taxDate(inv.matchedAt) + '</span>'
+    + '</div>';
+}
+
+function adminTax(labId){
+  const un = unmatchedTax().filter(i => taxLabPass(i.lab, labId));
+  const mt = matchedTax().filter(i => taxLabPass(i.lab, labId));
+  return taxRegisterCard()
+    + '<div class="card">'
+    +   '<div class="card-head"><div><h2 class="card-title">주인 찾는 세금계산서 <span class="muted" style="font-weight:700">(미매칭)</span></h2>'
+    +     '<div class="card-sub">학생이 청구서를 작성할 때 자기 건을 고르면 매칭 완료로 옮겨집니다.</div></div>'
+    +     '<span class="tag tag-wait">' + un.length + '건 대기중</span></div>'
+    +   (un.length ? '<div class="tax-list">' + un.map(taxItemRow).join('') + '</div>'
+                 : '<div class="empty">대기 중인 세금계산서가 없습니다.</div>')
+    + '</div>'
+    + '<div class="card">'
+    +   '<div class="card-head"><div><h2 class="card-title">매칭 완료</h2>'
+    +     '<div class="card-sub">학생이 선택해 청구서에 연결한 세금계산서입니다.</div></div>'
+    +     '<span class="tag tag-ok">' + mt.length + '건</span></div>'
+    +   (mt.length ? '<div class="tax-list">' + mt.map(taxItemMatched).join('') + '</div>'
+                 : '<div class="empty">매칭 완료된 세금계산서가 없습니다.</div>')
     + '</div>';
 }
 
@@ -1353,12 +1651,14 @@ function pendingCard(r){
   const stats = pr ? projectStats(pr) : [];
   const ct = claimTypeOf(r);
   const tt = isTravel ? String(r.travelType || '').trim() : '';
+  const tax = r.taxInvoiceInfo || null;
   const catOpts = stats.map(b => '<option value="' + esc(b.category) + '"' + (b.category === (r.category || '연구활동비') ? ' selected' : '') + '>' + esc(b.category) + ' · 잔액 ' + won(b.remain) + '</option>').join('');
   const head = '<div class="req-top">'
     + '<span class="badge-type' + (isTravel ? ' travel' : '') + '">' + (isTravel ? '출장비 신청' : (ct === '재료비' ? '재료비 청구' : (ct === '분석료' ? '분석료 청구' : '청구'))) + '</span>'
     + '<span class="who">' + esc(stu ? stu.name : '알 수 없음') + '</span>'
     + '<span class="title">' + esc(isTravel ? ((tt ? tt + ' · ' : '') + (r.place || '') + ' (' + travelLabel(r) + ')') : (r.item || (ct === '재료비' ? '재료비 (증빙 첨부)' : ''))) + '</span>'
     + labBadge(pr ? pr.lab : (stu ? stu.lab : 'SMPL'))
+    + (tax ? '<span class="tag tag-file">🧾 세금계산서 매칭</span>' : '')
     + '<span class="spacer"></span>'
     + (isTravel ? '' : '<span class="amount-strong">' + wonWon(r.amount) + '</span>')
     + '<span class="when">' + esc(dot(r.date)) + ' 접수</span>'
@@ -1371,6 +1671,8 @@ function pendingCard(r){
     + '<div><span class="k">증빙</span>' + (recs.length
         ? '첨부 ' + recs.length + '개 (' + esc(recs.map(x => x.name || '파일').join(', ')) + ')'
         : (isTravel ? '미첨부 — 다녀온 뒤 추가 예정' : '미첨부')) + '</div>'
+    + (tax ? '<div class="full"><span class="k">🧾 세금계산서 매칭</span>' + esc(tax.vendor) + ' · ' + wonWon(tax.amount)
+        + ' (' + esc(tax.issueDate || '') + ')' + (tax.memo ? ' · ' + esc(tax.memo) : '') + '</div>' : '')
     + (isTravel ? '<div class="full"><span class="k">출장 목적</span>' + esc(r.purpose || '—') + '</div>' : '')
     + (isTravel && r.note ? '<div class="full"><span class="k">기타</span>' + esc(r.note) + '</div>' : '')
     + '</div>';
@@ -1637,7 +1939,17 @@ document.addEventListener('click', async (e) => {
     case 'preview-file': previewFile(el.getAttribute('data-id'), Number(el.getAttribute('data-idx'))); break;
     case 'export-csv': exportMatrixCsv(); break;
     case 'admin-tab': ui.adminTab = el.getAttribute('data-tab'); render(); break;
-    case 'admin-lab': ui.adminLab = el.getAttribute('data-lab') || ALL_LAB; render(); break;
+    case 'admin-lab': ui.adminLab = el.getAttribute('data-lab') || ALL_LAB; ui.taxArmed = null; render(); break;
+    case 'tx-lab': {
+      ui.taxLab = el.getAttribute('data-lab') || '공용';
+      const row = el.closest('.type-row');
+      if(row) row.querySelectorAll('.type-btn').forEach(b => b.classList.toggle('active', b === el));
+      break;
+    }
+    case 'del-tax': await armOrDeleteTax(el); break;
+    case 'pick-tax': pickTax(el.getAttribute('data-id')); break;
+    case 'tax-clear': clearTax(); break;
+    case 'tax-manual': manualTax(); break;
     case 'copy-link': await copyLabLink(el.getAttribute('data-lab')); break;
     case 'settle-travel': await settleTravel(el.getAttribute('data-id')); break;
     case 'approve-req': await setStatus(el.getAttribute('data-id'), '승인'); break;
@@ -1695,9 +2007,12 @@ document.addEventListener('input', (e) => {
   if(t.getAttribute('data-money') !== null) formatMoneyInput(t);
   const d = t.getAttribute('data-draft');
   if(d){ ui.draft[d] = t.value; return; }
+  const tf = t.getAttribute('data-taxfield');
+  if(tf){ ui[tf] = t.value; return; }
 });
 
 document.addEventListener('submit', async (e) => {
+  if(e.target && e.target.id === 'tax-add-form'){ e.preventDefault(); await addTaxInvoice(); return; }
   if(e.target && e.target.id === 'login-form'){
     e.preventDefault();
     const id = document.getElementById('li-name').value;
@@ -1810,12 +2125,14 @@ async function submitRequest(){
   const d = ui.draft;
   const isTravel = d.type === 'travel';
 
+  const taxInvoiceId = isTravel ? '' : String(d.taxInvoiceId || '').trim();
   let req = {
     id: uid(), date: todayStr(), studentId: stu.id, studentName: stu.name,
     projectId: p.id, type: isTravel ? 'travel' : 'claim',
     claimType: isTravel ? '' : d.type,
     status: '대기', receipt: null, receipts: []
   };
+  if(taxInvoiceId) req.taxInvoiceId = taxInvoiceId;
 
   if(isTravel){
     if(!d.travelType || TRAVEL_TYPES.indexOf(d.travelType) < 0){ toast('출장 종류(시내·국내·학회)를 선택하세요', 'err'); return; }
@@ -1838,6 +2155,11 @@ async function submitRequest(){
     if(!item && !(d.files || []).length){
       toast(d.type === '재료비' ? '품목을 적거나 증빙을 첨부하세요' : '품목/내용을 입력하세요', 'err'); return;
     }
+    if(taxInvoiceId && mode !== 'worker'){
+      const inv = taxInvoices().find(x => x.id === taxInvoiceId);
+      if(!inv){ toast('세금계산서를 찾을 수 없습니다', 'err'); return; }
+      if(inv.status === '매칭 완료'){ toast('이미 다른 청구서에 연결된 세금계산서입니다.', 'err'); render(); return; }
+    }
     Object.assign(req, { category: fixed.category, item, amount });
   }
 
@@ -1850,12 +2172,21 @@ async function submitRequest(){
       try {
         const res = await api('/api/submit', { studentId: stu.id, pin: session.pin, request: req });
         if(res.state){ S = res.state; saveLocal(); }
-        else { S.requests.unshift(req); saveLocal(); }
+        else { if(taxInvoiceId) applyTaxMatchLocally(req, stu); S.requests.unshift(req); saveLocal(); }
       } catch(err){
+        if(err.status === 400 || err.status === 401 || err.status === 403 || err.status === 409){
+          // 서버가 거부한 신청(이미 매칭된 세금계산서 등)은 이 브라우저에도 저장하지 않는다
+          toast(err.message || '신청을 접수하지 못했습니다', 'err');
+          await refreshFromServer();
+          render();
+          return;
+        }
+        if(taxInvoiceId) applyTaxMatchLocally(req, stu);
         S.requests.unshift(req); saveLocal();
         toast('서버 전송 실패 — 이 브라우저에 저장했습니다 (' + err.message + ')', 'err');
       }
     } else {
+      if(taxInvoiceId) applyTaxMatchLocally(req, stu);
       S.requests.unshift(req); saveLocal();
     }
 
@@ -1956,6 +2287,112 @@ function previewFile(id, idx){
     w.document.close();
     closeModal();
   } else toast('팝업이 차단되었습니다. 다운로드로 확인하세요', 'err');
+}
+
+/* ------------------------------ 세금계산서 관리 ------------------------------ */
+function taxApiFailToast(err){
+  const msg = (err && err.message) || '';
+  if(err && (err.status === 404 || err.status === 405 || /알 수 없는 경로/.test(msg))){
+    toast('서버(Worker)가 아직 세금계산서 기능을 지원하지 않습니다 — 노션 코드 페이지의 새 worker.js로 재배포한 뒤 다시 시도해 주세요', 'err');
+  } else {
+    toast(msg || '요청을 처리하지 못했습니다', 'err');
+  }
+}
+/* 신청 삭제를 서버에 반영하지 못했거나 로컬 모드일 때, 연결된 계산서를 직접 '미매칭'으로 되돌린다 */
+function restoreTaxLocally(r){
+  if(!r || !r.taxInvoiceId) return;
+  const inv = taxInvoices().find(x => x.id === r.taxInvoiceId);
+  if(!inv) return;
+  inv.status = '미매칭';
+  delete inv.matchedBy; delete inv.matchedByName; delete inv.matchedAt; delete inv.requestId; delete inv.projectId;
+}
+/* 로컬 모드이거나 서버 상태를 받지 못했을 때 신청 접수와 동시에 계산서를 '매칭 완료'로 바꾼다 */
+function applyTaxMatchLocally(req, stu){
+  if(!req || !req.taxInvoiceId) return false;
+  const inv = taxInvoices().find(x => x.id === req.taxInvoiceId);
+  if(!inv || inv.status === '매칭 완료') return false;
+  inv.status = '매칭 완료';
+  inv.matchedBy = stu.id;
+  inv.matchedByName = stu.name;
+  inv.matchedAt = new Date().toISOString();
+  inv.requestId = req.id;
+  inv.projectId = req.projectId;
+  req.taxInvoiceInfo = { id: inv.id, issueDate: inv.issueDate, vendor: inv.vendor, amount: inv.amount, memo: inv.memo || '' };
+  return true;
+}
+
+async function addTaxInvoice(){
+  if(busy) return;
+  const dateEl = document.getElementById('tx-date');
+  const vendorEl = document.getElementById('tx-vendor');
+  const amountEl = document.getElementById('tx-amount');
+  const memoEl = document.getElementById('tx-memo');
+  const issueDate = ((dateEl ? dateEl.value : ui.taxDate) || '').trim();
+  const vendor = ((vendorEl ? vendorEl.value : ui.taxVendor) || '').trim();
+  const amount = Number(String(amountEl ? amountEl.value : ui.taxAmount).replace(/[^0-9]/g, '')) || 0;
+  const memo = ((memoEl ? memoEl.value : ui.taxMemo) || '').trim();
+  if(!vendor){ toast('거래처(공급자)를 입력하세요', 'err'); if(vendorEl) vendorEl.focus(); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(issueDate)){ toast('발행일을 YYYY-MM-DD 형식으로 입력하세요', 'err'); if(dateEl) dateEl.focus(); return; }
+  if(!amount){ toast('금액(원)을 입력하세요', 'err'); if(amountEl) amountEl.focus(); return; }
+  const invoice = { lab: ui.taxLab || '공용', issueDate, vendor, amount, memo };
+
+  busy = true;
+  try {
+    if(mode === 'worker' && workerUrl){
+      try {
+        const res = await api('/api/admin/tax-invoice', { pin: session.pin, action:'add', invoice });
+        if(res.state) S = res.state;
+        else {
+          S.taxInvoices = taxInvoices();
+          S.taxInvoices.unshift(Object.assign({ id:'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), status:'미매칭', createdAt: new Date().toISOString() }, invoice));
+        }
+      } catch(err){ taxApiFailToast(err); return; }
+    } else {
+      S.taxInvoices = taxInvoices();
+      S.taxInvoices.unshift(Object.assign({ id:'tx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), status:'미매칭', createdAt: new Date().toISOString() }, invoice));
+    }
+    saveLocal();
+    ui.taxDate = issueDate; ui.taxVendor = ''; ui.taxAmount = ''; ui.taxMemo = '';
+    ui.taxArmed = null;
+    render();
+    toast('세금계산서를 등록했습니다', 'ok');
+  } finally { busy = false; }
+}
+
+async function armOrDeleteTax(el){
+  const id = el.getAttribute('data-id');
+  const armed = ui.taxArmed && ui.taxArmed.id === id && (Date.now() - ui.taxArmed.at) < CONFIRM_DELETE_MS;
+  if(armed){
+    ui.taxArmed = null;
+    clearTimeout(taxDeleteTimer);
+    el.textContent = '삭제 중…';
+    el.setAttribute('disabled', 'disabled');
+    return deleteTaxInvoice(id);
+  }
+  ui.taxArmed = { id: id, at: Date.now() };
+  render();
+  clearTimeout(taxDeleteTimer);
+  taxDeleteTimer = setTimeout(() => {
+    if(ui.taxArmed && ui.taxArmed.id === id){ ui.taxArmed = null; render(); }
+  }, CONFIRM_DELETE_MS);
+}
+
+async function deleteTaxInvoice(id){
+  if(mode === 'worker' && workerUrl){
+    try {
+      const res = await api('/api/admin/tax-invoice', { pin: session.pin, action:'delete', id });
+      if(res.state) S = res.state;
+      else S.taxInvoices = taxInvoices().filter(x => x.id !== id);
+    } catch(err){
+      taxApiFailToast(err);
+      render();
+      return;
+    }
+  } else {
+    S.taxInvoices = taxInvoices().filter(x => x.id !== id);
+  }
+  saveLocal(); render();
+  toast('세금계산서를 삭제했습니다', 'ok');
 }
 
 /* ------------------------------ 관리자 처리 ------------------------------ */
@@ -2061,15 +2498,19 @@ function armOrDeleteRequest(el){
 }
 
 async function deleteRequest(id){
+  const removed = (S.requests || []).find(x => x.id === id);   // 세금계산서 복원을 위해 지우기 전에 챙겨 둔다
   S.requests = (S.requests || []).filter(x => x.id !== id);
   let notion = null, serverOk = true;
   if(mode === 'worker' && workerUrl){
     try {
       const res = await api('/api/admin/settle', { adminPin: session.pin, requestId: id, action:'delete' });
       if(res.state) S = res.state;
+      else restoreTaxLocally(removed);
       notion = res.notion || null;
     }
-    catch(e){ serverOk = false; toast('서버 반영 실패 — 브라우저에서만 삭제했습니다', 'err'); }
+    catch(e){ serverOk = false; restoreTaxLocally(removed); toast('서버 반영 실패 — 브라우저에서만 삭제했습니다', 'err'); }
+  } else {
+    restoreTaxLocally(removed);
   }
   saveLocal(); render();
   if(!serverOk) return;

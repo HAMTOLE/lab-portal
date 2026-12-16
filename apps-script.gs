@@ -116,6 +116,14 @@ function travelSpan_(r) {
   return (r.startDate || '') + ' ~ ' + (r.endDate || '');
 }
 
+// 학생이 청구서에 연결한 세금계산서가 있으면 한 줄로 요약한다.
+// 예) 세금계산서 매칭: (주)한샘디지텍 · 161,700원 (2026-12-11)
+function taxInvoiceLine_(req) {
+  var t = req && req.taxInvoiceInfo;
+  if (!t || !t.vendor) return '';
+  return '세금계산서 매칭: ' + t.vendor + ' · ' + won_(t.amount) + ' (' + (t.issueDate || '') + ')';
+}
+
 function subjectFor_(type, req, stu, proj, replaced) {
   var name = stu.name || req.studentName || '학생';
   var project = proj.name || '과제';
@@ -151,6 +159,8 @@ function bodyFor_(type, req, stu, proj, mailTo, replaced) {
     L.push('■ 금액: ' + won_(req.amount));
   }
   L.push('■ 증빙: ' + receiptNames_(req));
+  var taxLine = taxInvoiceLine_(req);
+  if (taxLine) L.push('■ ' + taxLine);
   L.push('■ 접수일: ' + (req.date || ''));
   if (type === 'settled') L.push('■ 정산일: ' + (req.settledAt || ''));
   var portal = p_('PORTAL_URL', '');
@@ -214,6 +224,8 @@ function addNotionTodo_(type, req, stu, proj, replaced) {
   }
 
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  var taxLine = taxInvoiceLine_(req);
+  if (taxLine) title = title + ' · 🧾 세금계산서 매칭';
   var payload = {
     parent: { type: 'data_source_id', data_source_id: dsId },
     properties: {
@@ -224,6 +236,13 @@ function addNotionTodo_(type, req, stu, proj, replaced) {
       '완료': { checkbox: false }
     }
   };
+  if (taxLine) {
+    payload.children = [{
+      object: 'block',
+      type: 'paragraph',
+      paragraph: { rich_text: [{ type: 'text', text: { content: taxLine } }] }
+    }];
+  }
 
   var res = UrlFetchApp.fetch('https://api.notion.com/v1/pages', {
     method: 'post',
