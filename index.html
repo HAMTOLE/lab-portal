@@ -166,6 +166,9 @@
   .guide-box{display:flex;align-items:flex-start;gap:8px;background:var(--blue-soft);border:1px solid #d3e0fb;color:#1e3a78;border-radius:10px;padding:10px 13px;font-size:12.5px;font-weight:700;line-height:1.5;word-break:keep-all}
   .guide-box .ico{font-size:13px;line-height:1.4}
   .guide-box.alert{background:var(--orange-soft);border-color:var(--orange-line);color:#8a4a06;font-weight:800}
+  /* 필요 서류·필요 증빙 안내 — 빨간 톤으로 한눈에 띄게 */
+  .guide-box.docs{background:#fef2f2;border:1.5px solid #ef4444;border-left:6px solid #dc2626;color:#991b1b;font-size:13px;font-weight:800;box-shadow:0 1px 0 rgba(220,38,38,.08)}
+  .guide-box.docs .ico{color:#dc2626;font-weight:900}
   .cat-fixed{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;border:1px solid var(--line);background:#f8fafd;border-radius:10px;padding:11px 14px}
   .cat-fixed .cf-name{font-size:13px;font-weight:800;color:var(--ink)}
   .cat-fixed .cf-name .k{font-size:11px;font-weight:700;color:var(--muted);margin-right:6px;letter-spacing:.02em}
@@ -925,8 +928,8 @@ function viewStudent(stu){
     +     claimForm(p, stats)
     +   '</div>'
 
-    /* 전체 내역 — 과제별로 묶어서 */
-    +   historyCard(stu, projects)
+    /* 사용 내역 — 상단에서 선택한 과제 하나의 내역만 */
+    +   historyCard(stu, p)
 
     /* 맨 하단 — 연구실별 전체 연구비 매트릭스 (학생은 자기 연구실 과제만) */
     +   matrixCard((S.projects || []).filter(pr => inLab(labId || stu.lab, pr.lab)))
@@ -951,9 +954,9 @@ function claimForm(p, stats){
   if(isTravel){
     const tt = d.travelType || '';
     const guide = tt === '학회 관련 출장'
-      ? '<div class="guide-box alert"><span class="ico">!</span><span>학회 관련 출장은 신청 전 미리 따로 연락해 주세요.</span></div>'
+      ? '<div class="guide-box docs"><span class="ico">!</span><span>학회 관련 출장은 신청 전 미리 따로 연락해 주세요.</span></div>'
       : (TRAVEL_DOCS[tt]
-          ? '<div class="guide-box"><span class="ico">✓</span><span>' + esc(TRAVEL_DOCS[tt]) + '</span></div>'
+          ? '<div class="guide-box docs"><span class="ico">✓</span><span>' + esc(TRAVEL_DOCS[tt]) + '</span></div>'
           : '<div class="small muted" style="margin-top:8px">출장 종류를 고르면 필요한 증빙을 안내합니다.</div>');
     fields = '<div class="form-grid">'
       + '<div class="field full"><label>출장 종류</label>'
@@ -987,7 +990,7 @@ function claimForm(p, stats){
             + '<span class="cf-remain"><small>남은 잔액</small>' + won(fixed.remain) + '원</span></div>'
           : '<div class="guide-box alert"><span class="ico">!</span><span>이 과제에 등록된 세목이 없습니다. 관리자에게 문의하세요.</span></div>')
       + '</div>'
-      + '<div class="field full"><div class="guide-box"><span class="ico">✓</span><span>' + esc(docs) + '</span></div></div>'
+      + '<div class="field full"><div class="guide-box docs"><span class="ico">✓</span><span>' + esc(docs) + '</span></div></div>'
       + '<div class="field"><label>금액 (원)</label>'
       +   '<input type="text" inputmode="numeric" autocomplete="off" data-money="1" data-draft="amount" value="' + esc(moneyStr(d.amount)) + '" placeholder="예) 320,000" /></div>'
       + '<div class="field"><label>품목 / 내용' + (optionalItem ? ' <span class="muted" style="font-weight:600">(선택 — 증빙만 있으면 비워도 됩니다)</span>' : '') + '</label>'
@@ -1019,22 +1022,25 @@ function fileBox(files, placeholder){
     + (list ? '<div class="file-list">' + list + '</div>' : '');
 }
 
-function historyCard(stu, projects){
+function historyCard(stu, selected){
   const labId = portalLab();
   const lab = labId ? labOf(labId) : null;
   const mine = curStudent();
   const all = (S.requests || []).filter(r => {
     // 전용 링크(?lab=)로 들어왔으면 그 연구실 과제 내역만 보인다
     if(labId && !inLab(labId, reqLab(r))) return false;
-    // 학생은 자기 과제(+배정 과제) 내역 전체를 봄 (신청자 컬럼으로 구분)
+    // 학생은 자기 과제(+배정 과제) 내역 중 상단에서 고른 과제 하나만 본다 (신청자 컬럼으로 구분)
     if(session && session.role === 'student' && mine){
-      return (mine.projects || []).indexOf(r.projectId) >= 0;
+      if((mine.projects || []).indexOf(r.projectId) < 0) return false;
     }
+    if(selected) return r.projectId === selected.id;
     return true;
   }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const cats = [];
   all.forEach(r => { if(r.category && cats.indexOf(r.category) < 0) cats.push(r.category); });
   const chips = ['전체'].concat(cats).concat(['출장비']);
+  // 다른 과제로 바꿨을 때 그 과제에 없는 세목 필터가 남아 있으면 '전체'로 되돌린다
+  if(chips.indexOf(ui.filter) < 0) ui.filter = '전체';
   const visible = all.filter(r => {
     if(ui.filter === '전체') return true;
     if(ui.filter === '출장비') return r.type === 'travel';
@@ -1042,8 +1048,8 @@ function historyCard(stu, projects){
   });
   const totalAmount = visible.reduce((s, r) => s + (Number(r.amount) || 0), 0);
 
-  /* 과제별로 묶어서 보여 준다 — 과제 헤더를 누르면 접히고 펴진다 */
-  const list = (projects || []).slice();
+  /* 고른 과제 하나만 보여 준다 — 과제 헤더를 누르면 접히고 펴진다 */
+  const list = selected ? [selected] : [];
   const listIds = list.map(p => p.id);
   const groupOf = (p, rows) => {
     if(!rows.length) return '';
@@ -1063,18 +1069,21 @@ function historyCard(stu, projects){
       + '</div></div>';
   };
 
-  const groups = list.map(p => groupOf(p, visible.filter(r => r.projectId === p.id))).join('')
+  const groups = (selected ? groupOf(selected, visible) : '')
     + groupOf(null, visible.filter(r => listIds.indexOf(r.projectId) < 0));
+  const emptyMsg = !all.length
+    ? (selected ? '이 과제의 사용 내역이 없습니다.' : '내역이 없습니다.')
+    : '선택한 세목의 사용 내역이 없습니다.';
 
   return '<div class="card">'
     + '<div class="card-head"><div><h2 class="card-title">연구비 사용한 전체 내역</h2>'
-    + '<div class="card-sub">과제별로 묶어서 표시 · 전체 ' + visible.length + '건 · 합계 ' + won(totalAmount) + '원' + (mode === 'worker' ? ' · 실시간 공유' : '')
+    + '<div class="card-sub">' + (selected ? '선택한 과제' : '과제별로 묶어서 표시') + ' · ' + visible.length + '건 · 합계 ' + won(totalAmount) + '원' + (mode === 'worker' ? ' · 실시간 공유' : '')
     +   (lab ? ' · ' + esc(lab.name) + ' 한정' : '') + '</div></div>'
     + '<div class="small muted">세목별 필터</div></div>'
     + '<div class="chips">' + chips.map(c =>
         '<button class="chip' + (ui.filter === c ? ' active' : '') + '" data-action="set-filter" data-filter="' + esc(c) + '">' + esc(c) + '</button>').join('')
     + '</div>'
-    + (groups || '<div class="empty">내역이 없습니다.</div>')
+    + (groups || '<div class="empty">' + emptyMsg + '</div>')
     + '</div>';
 }
 
@@ -1605,7 +1614,7 @@ document.addEventListener('click', async (e) => {
       window.open(url, '_blank', 'noopener');
       break;
     }
-    case 'select-project': ui.projectId = el.getAttribute('data-id'); ui.draft.category=''; render(); break;
+    case 'select-project': ui.projectId = el.getAttribute('data-id'); ui.draft.category=''; ui.filter='전체'; render(); break;
     case 'set-type': {
       const t = el.getAttribute('data-type');
       const keep = { files: (ui.draft.files || []).slice() };
