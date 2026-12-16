@@ -59,6 +59,9 @@
   .btn-ghost:hover{background:#eef2f8;border-color:transparent;color:var(--ink2)}
   .btn-ghost.danger{color:var(--red)}
   .btn-ghost.danger:hover{background:var(--red-soft)}
+  /* 삭제 두 번 누르기 확인 상태 */
+  .btn-ghost.danger.armed{background:var(--red);border-color:var(--red);color:#fff;font-weight:800}
+  .btn-ghost.danger.armed:hover{background:#a91313;border-color:#a91313;color:#fff}
   .btn-outline-blue{background:#fff;border-color:#c7d7f7;color:var(--blue-dark)}
   .btn-outline-blue:hover{background:var(--blue-soft)}
   .btn-sm{font-size:12px;padding:6px 10px;border-radius:8px}
@@ -541,9 +544,12 @@ let ui = {
   closedGroups: {},          // 사용 내역 과제 그룹 접힘 상태
   draft: newDraft('travel'),
   pendingFile: null,         // {requestId, mode:'add'|'replace'} 증빙 추가·교체 대상
+  confirmDelete: null,       // {id, at} 삭제 버튼 두 번 누르기 확인 — window.confirm 이 막히는 인앱 브라우저 대응
   backendMsg: ''
 };
 let busy = false;
+let confirmDeleteTimer = null;
+const CONFIRM_DELETE_MS = 3000;
 
 function newDraft(type){
   const t = type || 'travel';
@@ -1046,14 +1052,15 @@ function historyCard(stu, selected){
     if(ui.filter === '출장비') return r.type === 'travel';
     return r.category === ui.filter;
   });
-  const totalAmount = visible.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  // 반려된 건은 사용한 금액 합계에서 뺀다 (기록으로만 남는다)
+  const totalAmount = visible.reduce((s, r) => r.status === '반려' ? s : s + (Number(r.amount) || 0), 0);
 
   /* 고른 과제 하나만 보여 준다 — 과제 헤더를 누르면 접히고 펴진다 */
   const list = selected ? [selected] : [];
   const listIds = list.map(p => p.id);
   const groupOf = (p, rows) => {
     if(!rows.length) return '';
-    const sum = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const sum = rows.reduce((s, r) => r.status === '반려' ? s : s + (Number(r.amount) || 0), 0);
     const gid = p ? p.id : '__etc';
     const closed = !!(ui.closedGroups && ui.closedGroups[gid]);
     const title = p ? p.name : '기타 과제';
@@ -1653,7 +1660,7 @@ document.addEventListener('click', async (e) => {
     case 'settle-travel': await settleTravel(el.getAttribute('data-id')); break;
     case 'approve-req': await setStatus(el.getAttribute('data-id'), '승인'); break;
     case 'reject-req': await setStatus(el.getAttribute('data-id'), '반려'); break;
-    case 'delete-req': await deleteRequest(el.getAttribute('data-id')); break;
+    case 'delete-req': await armOrDeleteRequest(el); break;
     case 'add-project': addProject(); break;
     case 'save-project': saveProject(el.getAttribute('data-id')); break;
     case 'del-project': delProject(el.getAttribute('data-id')); break;
@@ -2034,14 +2041,44 @@ async function setStatus(id, status){
   toast(status === '승인' ? '승인 · 세목 잔액에 반영했습니다' : '반려했습니다', status === '승인' ? 'ok' : undefined);
 }
 
+/* 삭제 확인 — window.confirm 은 일부 모바일·인앱 브라우저에서 막히므로 버튼 두 번 누르기로 확인한다.
+   첫 클릭: 버튼 문구가 '정말 삭제?' 로 바뀌고 3초 안에 한 번 더 누르면 실제로 삭제된다. */
+function armOrDeleteRequest(el){
+  const id = el.getAttribute('data-id');
+  const armed = ui.confirmDelete && ui.confirmDelete.id === id
+    && (Date.now() - ui.confirmDelete.at) < CONFIRM_DELETE_MS;
+  if(armed){
+    ui.confirmDelete = null;
+    clearTimeout(confirmDeleteTimer);
+    el.textContent = '삭제 중…';
+    el.setAttribute('disabled', 'disabled');
+    return deleteRequest(id);
+  }
+  ui.confirmDelete = { id: id, at: Date.now() };
+  el.textContent = '정말 삭제?';
+  el.classList.add('armed');
+  el.setAttribute('title', '3초 안에 한 번 더 누르면 삭제됩니다');
+  toast('한 번 더 누르면 삭제됩니다 · 3초 안에');
+  clearTimeout(confirmDeleteTimer);
+  confirmDeleteTimer = setTimeout(() => {
+    ui.confirmDelete = null;
+    const still = document.querySelector('button[data-action="delete-req"][data-id="' + id + '"]');
+    if(still && !still.hasAttribute('disabled')){
+      still.textContent = '삭제';
+      still.classList.remove('armed');
+      still.removeAttribute('title');
+    }
+  }, CONFIRM_DELETE_MS);
+}
+
 async function deleteRequest(id){
-  if(!window.confirm('이 신청 기록을 삭제할까요? 되돌릴 수 없습니다.')) return;
   S.requests = (S.requests || []).filter(x => x.id !== id);
   if(mode === 'worker' && workerUrl){
     try { const res = await api('/api/admin/settle', { adminPin: session.pin, requestId: id, action:'delete' }); if(res.state) S = res.state; }
     catch(e){ toast('서버 반영 실패 — 브라우저에서만 삭제했습니다', 'err'); }
   }
   saveLocal(); render();
+  toast('신청 기록을 삭제했습니다', 'ok');
 }
 
 /* ------------------------------ 설정 처리 ------------------------------ */
