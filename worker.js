@@ -13,7 +13,7 @@
  *   POST /api/admin-login    관리자 PIN 확인
  *   POST /api/submit         학생 신청 접수 → 지메일·노션 전달
  *   POST /api/receipt        출장 후 증빙 후첨·교체 → 지메일·노션 전달 (본인 건 · 정산 전만)
- *   POST /api/admin/settle   관리자 확정/승인/반려/삭제 (잔액은 앱에서 계산)
+ *   POST /api/admin/settle   관리자 확정/승인/반려/삭제 (삭제 시 노션 할 일도 함께 삭제)
  */
 
 const STATE_KEY = 'portal-state';
@@ -143,10 +143,55 @@ async function notifyGas(env, payload) {
     if (data && data.ok === false) {
       return { mail: 'failed', notion: 'failed', reason: data.error || 'Apps Script 오류' };
     }
-    return { mail: data.mail || 'unknown', notion: data.notion || 'unknown', reason: data.reason || '' };
+    return {
+      mail: data.mail || 'unknown',
+      notion: data.notion || 'unknown',
+      notionPageId: data.notionPageId || '',
+      archived: data.archived || 0,
+      already: data.already || 0,
+      failed: data.failed || 0,
+      reason: data.reason || ''
+    };
   } catch (e) {
     return { mail: 'failed', notion: 'failed', reason: String(e && e.message ? e.message : e) };
   }
+}
+
+// 노션에 만든 행의 페이지 id 를 신청 건에 모아 둔다 (삭제할 때 이 id 로 함께 지운다).
+// 한 신청 건은 접수 · 증빙 후첨 · 정산 확정에서 각각 행이 생길 수 있어 배열로 쌓는다.
+function rememberNotionPage(req, delivery) {
+  if (!req || !delivery || !delivery.notionPageId) return;
+  const id = String(delivery.notionPageId).trim();
+  if (!id) return;
+  const ids = Array.isArray(req.notionPageIds) ? req.notionPageIds.slice() : [];
+  if (ids.indexOf(id) < 0) ids.push(id);
+  req.notionPageIds = ids;
+  req.notionPageId = ids[0];
+}
+
+function notionPageIdsOf(req) {
+  if (!req) return [];
+  const ids = Array.isArray(req.notionPageIds) ? req.notionPageIds.slice() : [];
+  if (req.notionPageId && ids.indexOf(req.notionPageId) < 0) ids.push(req.notionPageId);
+  return ids.filter(function (x) { return !!x; }).map(String);
+}
+
+// 상태 저장 때 화면이 노션 링크를 빼고 보냈어도 서버에 있던 값을 되살린다.
+function restoreNotionLink(oldReq, newReq) {
+  if (!oldReq || !newReq) return;
+  const ids = notionPageIdsOf(newReq);
+  notionPageIdsOf(oldReq).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+  if (!ids.length) return;
+  newReq.notionPageIds = ids;
+  newReq.notionPageId = ids[0];
+}
+
+// 신청 삭제 시 그 신청으로 만든 노션 행을 함께 지운다 (Apps Script 가 Notion API 로 아카이브).
+async function archiveNotionPages(env, ids) {
+  const list = (ids || []).filter(function (x) { return !!x; });
+  if (!list.length) return { notion: 'skipped', reason: 'notionPageId 없음' };
+  const r = await notifyGas(env, { action: 'delete', notionPageIds: list, notionPageId: list[0] });
+  return { notion: r.notion, archived: r.archived || 0, already: r.already || 0, failed: r.failed || 0, reason: r.reason || '' };
 }
 
 export default {
@@ -180,11 +225,12 @@ async function handleRequest(request, env) {
       const pin = body.adminPin || (state && state.config && state.config.adminPin);
       if (state && !adminOk(state, pin)) return json({ ok: false, error: '관리자 PIN이 맞지 않습니다' }, 401, env);
       if (!body.state || !body.state.projects) return json({ ok: false, error: 'state.projects 가 필요합니다' }, 400, env);
-      // 첨부 원본은 기존 상태에 있던 것을 유지 (상태 저장 시 dataUrl 을 지우는 경우 대비)
+      // 첨부 원본·노션 링크는 기존 상태에 있던 것을 유지 (상태 저장 시 빠뜨리는 경우 대비)
       if (state) {
         (body.state.requests || []).forEach(function (r) {
           const old = (state.requests || []).find(function (x) { return x.id === r.id; });
           restoreReceiptData(old, r);
+          restoreNotionLink(old, r);
         });
       }
       const saved = await saveState(env, body.state);
@@ -239,6 +285,7 @@ async function handleRequest(request, env) {
           portalUrl: body.portalUrl || '',
           mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
         });
+        rememberNotionPage(req, delivery);
         req.delivery = delivery;
         await saveState(env, state);
         return json({ ok: true, state: stripBigReceipt(state), request: req, delivery: delivery }, 200, env);
@@ -275,6 +322,7 @@ async function handleRequest(request, env) {
         portalUrl: body.portalUrl || '',
         mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
       });
+      rememberNotionPage(r, delivery);
       await saveState(env, state);
       return json({ ok: true, replaced: replaced, count: nextList.length, state: stripBigReceipt(state), delivery: delivery }, 200, env);
     }
@@ -289,6 +337,7 @@ async function handleRequest(request, env) {
       if (idx < 0) return json({ ok: false, error: '신청 건을 찾을 수 없습니다' }, 404, env);
       const r = state.requests[idx];
       const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      let removedNotionIds = [];
 
       if (body.action === 'settle') {
         const amount = Number(body.amount || 0);
@@ -305,16 +354,15 @@ async function handleRequest(request, env) {
         r.status = '반려';
         r.settledAt = now;
       } else if (body.action === 'delete') {
+        removedNotionIds = notionPageIdsOf(r);   // 지우기 전에 노션 행 id 를 챙겨 둔다
         state.requests.splice(idx, 1);
       } else {
         return json({ ok: false, error: '알 수 없는 action 입니다' }, 400, env);
       }
 
-      await saveState(env, state);
-
       // 정산 결과도 노션·메일로 알린다 (출장 확정/승인만)
       if (body.action === 'settle' || body.action === 'approve') {
-        await notifyGas(env, {
+        const delivery = await notifyGas(env, {
           type: 'settled',
           request: r,
           student: { id: r.studentId, name: r.studentName || (findStudent(state, r.studentId) || {}).name || '' },
@@ -322,8 +370,22 @@ async function handleRequest(request, env) {
           portalUrl: body.portalUrl || '',
           mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
         });
+        rememberNotionPage(r, delivery);
       }
-      return json({ ok: true, state: stripBigReceipt(state) }, 200, env);
+
+      await saveState(env, state);
+
+      // 포털에서 삭제한 신청은 노션 할 일도 같이 지운다. 노션 쪽이 실패해도 포털 삭제는 그대로 성공.
+      let notion = null;
+      if (body.action === 'delete') {
+        if (!removedNotionIds.length) {
+          notion = { notion: 'skipped', reason: '이 연동 전에 접수된 신청이라 노션 링크가 없습니다' };
+        } else {
+          try { notion = await archiveNotionPages(env, removedNotionIds); }
+          catch (e) { notion = { notion: 'failed', reason: String(e && e.message ? e.message : e) }; }
+        }
+      }
+      return json({ ok: true, state: stripBigReceipt(state), notion: notion }, 200, env);
     }
 
     if (path === '/' || path === '/health') {

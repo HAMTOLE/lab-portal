@@ -4,6 +4,7 @@
  * 하는 일
  *   1) 포털(Cloudflare Worker)에서 넘어온 신청·증빙을 지메일로 첨부 발송
  *   2) 노션 「✅ 은비 오늘 할 일」 DB 에 확인용 행 자동 추가
+ *   3) 포털에서 신청을 삭제하면(action: 'delete') 그 신청으로 만든 노션 행도 휴지통으로
  *
  * 설정 (Apps Script 편집기 > 프로젝트 설정 > 스크립트 속성)
  *   MAIL_TO        : mynamebiya@gmail.com            (기본값 내장)
@@ -45,6 +46,11 @@ function doPost(e) {
       return jsonOut({ ok: false, error: 'secret 불일치' });
     }
 
+    // 포털에서 신청을 삭제하면 그 신청으로 만든 노션 할 일도 같이 지운다 (아카이브)
+    if (String(body.action || '') === 'delete') {
+      return jsonOut(deleteNotionPages_(body));
+    }
+
     var type = body.type || 'submit';
     var req = body.request || {};
     var stu = body.student || {};
@@ -62,7 +68,10 @@ function doPost(e) {
 
     // 2) 노션 오늘 할 일 추가 (신청 접수와 증빙 후첨만)
     try {
-      out.notion = addNotionTodo_(type, req, stu, proj, replaced);
+      var made = addNotionTodo_(type, req, stu, proj, replaced);
+      out.notion = made.status;
+      // 만든 페이지 id 를 돌려주면 Worker 가 신청 건에 저장해 두었다가, 삭제할 때 이 id 로 지운다.
+      if (made.pageId) out.notionPageId = made.pageId;
     } catch (err) {
       out.notion = 'failed';
       out.reason += 'notion: ' + err + ' ';
@@ -185,7 +194,7 @@ function sendMail_(type, req, stu, proj, mailTo, replaced) {
 /* ---------------------------- 노션 연동 ---------------------------- */
 function addNotionTodo_(type, req, stu, proj, replaced) {
   var token = p_('NOTION_TOKEN', '');
-  if (!token) return 'skipped';
+  if (!token) return { status: 'skipped' };
 
   var dsId = p_('NOTION_DS_ID', DEFAULT_NOTION_DS);
   var name = stu.name || req.studentName || '학생';
@@ -224,7 +233,7 @@ function addNotionTodo_(type, req, stu, proj, replaced) {
     muteHttpExceptions: true
   });
   var code = res.getResponseCode();
-  if (code >= 200 && code < 300) return 'created';
+  if (code >= 200 && code < 300) return { status: 'created', pageId: pageIdOf_(res) };
 
   // data_source_id 방식을 지원하지 않는 워크스페이스면 database_id 로 한 번 더 시도
   if (code === 400) {
@@ -236,8 +245,77 @@ function addNotionTodo_(type, req, stu, proj, replaced) {
       payload: JSON.stringify(payload),
       muteHttpExceptions: true
     });
-    if (res2.getResponseCode() >= 200 && res2.getResponseCode() < 300) return 'created';
+    if (res2.getResponseCode() >= 200 && res2.getResponseCode() < 300) return { status: 'created', pageId: pageIdOf_(res2) };
     throw new Error('Notion ' + res2.getResponseCode() + ': ' + res2.getContentText().slice(0, 180));
   }
   throw new Error('Notion ' + code + ': ' + res.getContentText().slice(0, 180));
+}
+
+// 페이지를 만든 응답(JSON)에서 id 만 꺼낸다. 못 꺼내면 빈 문자열.
+function pageIdOf_(res) {
+  try {
+    var page = JSON.parse(res.getContentText());
+    return (page && page.id) ? String(page.id) : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+/* ------------------- 노션 삭제 (포털 삭제 연동) ------------------- */
+// 포털에서 신청을 지우면, 그 신청으로 만든 노션 「✅ 은비 오늘 할 일」 행을 휴지통으로 보낸다.
+// 받는 값: notionPageIds(배열) 또는 notionPageId(하나). 한 신청 건에 행이 여러 개일 수 있다
+// (접수 · 증빙 후첨 · 정산 확정에서 각각 하나씩).
+function deleteNotionPages_(body) {
+  var token = p_('NOTION_TOKEN', '');
+  var ids = [];
+  var list = (body && body.notionPageIds && body.notionPageIds.length) ? body.notionPageIds : [];
+  for (var i = 0; i < list.length; i++) {
+    var v = String(list[i] || '').trim();
+    if (v && ids.indexOf(v) < 0) ids.push(v);
+  }
+  var one = String((body && body.notionPageId) || '').trim();
+  if (one && ids.indexOf(one) < 0) ids.push(one);
+
+  var out = { ok: true, notion: 'skipped', archived: 0, already: 0, failed: 0, reason: '' };
+  if (!token) { out.reason = 'NOTION_TOKEN 미설정'; return out; }
+  if (!ids.length) { out.reason = 'notionPageId 없음 (이 연동 전에 접수된 신청)'; return out; }
+
+  for (var j = 0; j < ids.length; j++) {
+    var res = archiveNotionPage_(token, ids[j]);
+    if (res === 'archived') out.archived++;
+    else if (res === 'gone') out.already++;
+    else { out.failed++; out.reason += ids[j] + ': ' + res + ' '; }
+  }
+  out.notion = (out.archived || out.already) ? 'archived' : 'failed';
+  return out;
+}
+
+// 페이지 하나를 휴지통으로 보낸다. 실제로 들어갔는지 응답의 in_trash 로 확인한다.
+function archiveNotionPage_(token, pageId) {
+  var url = 'https://api.notion.com/v1/pages/' + encodeURIComponent(pageId);
+  // 2025-09-03 부터는 in_trash, 예전 이름은 archived — 되는 쪽으로 한 번 더 시도한다.
+  var bodies = [{ in_trash: true }, { archived: true }];
+  var lastErr = '';
+  for (var i = 0; i < bodies.length; i++) {
+    var res = UrlFetchApp.fetch(url, {
+      method: 'patch',
+      contentType: 'application/json',
+      headers: { 'Authorization': 'Bearer ' + token, 'Notion-Version': NOTION_VERSION },
+      payload: JSON.stringify(bodies[i]),
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    var text = res.getContentText();
+    if (code === 404) return 'gone';              // 이미 휴지통에 있거나 지워진 페이지
+    if (code >= 200 && code < 300) {
+      var page = {};
+      try { page = JSON.parse(text) || {}; } catch (e) { page = {}; }
+      if (page.in_trash === true || page.archived === true) return 'archived';
+      lastErr = '응답에 휴지통 표시가 없습니다';
+      continue;                                   // 필드 이름이 달라 그냥 넘어갔을 수 있다
+    }
+    lastErr = 'Notion ' + code + ': ' + String(text).slice(0, 140);
+    if (code !== 400) break;                      // 본문 문제면 다른 필드명으로 재시도
+  }
+  return lastErr || 'failed';
 }

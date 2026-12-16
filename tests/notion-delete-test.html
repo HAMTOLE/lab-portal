@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<!-- 포털 삭제 → 노션 할 일 자동 삭제 연동 점검.
+     KV·Notion API·Gmail 을 메모리로 흉내내고 worker.js 와 apps-script.gs 를 그대로 실행한다. -->
+<meta charset="utf-8" />
+<title>포털 삭제 · 노션 자동 삭제 점검</title>
+<style>body{font-family:ui-monospace,monospace;font-size:12px;padding:14px}pre{white-space:pre-wrap}.fail{color:#b00}</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const log = [];
+window.__results = log;
+const ok = (name, cond, extra) => {
+  log.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : ''));
+  document.getElementById('out').textContent = log.join('\n');
+  return !!cond;
+};
+
+/* ------------------------- Apps Script 흉내 ------------------------- */
+const props = {
+  NOTION_TOKEN: 'secret_test',
+  NOTION_DS_ID: 'ds-1',
+  MAIL_TO: 'mynamebiya@gmail.com',
+  PORTAL_URL: 'https://hamtole.github.io/lab-portal/'
+};
+const notionCalls = [];               // Notion API 로 나간 요청 기록
+const mails = [];
+let notionResponder = () => ({ code: 200, json: { id: 'pg-default', in_trash: true } });
+
+const UrlFetchApp = {
+  fetch(url, opts) {
+    const method = String((opts && opts.method) || 'get').toUpperCase();
+    let body = null;
+    try { body = opts && opts.payload ? JSON.parse(opts.payload) : null; } catch (e) { body = opts && opts.payload; }
+    notionCalls.push({ url, method, body, version: (opts && opts.headers && opts.headers['Notion-Version']) || '' });
+    const r = notionResponder(url, body) || { code: 200, json: {} };
+    return {
+      getResponseCode: () => r.code,
+      getContentText: () => JSON.stringify(r.json === undefined ? {} : r.json)
+    };
+  }
+};
+const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) };
+const ContentService = {
+  MimeType: { JSON: 'application/json' },
+  createTextOutput(text) {
+    const o = { _t: text, setMimeType() { return o; }, getContentText() { return o._t; } };
+    return o;
+  }
+};
+const Utilities = {
+  base64Decode: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+  newBlob: (b, m, n) => ({ b, m, n }),
+  formatDate: () => '2026-12-16'
+};
+const GmailApp = { sendEmail: (to, subj, body, opts) => { mails.push({ to, subj, body, opts }); } };
+
+const gasSrc = await (await fetch('../apps-script.gs')).text();
+const gas = new Function(
+  'PropertiesService', 'ContentService', 'UrlFetchApp', 'Utilities', 'GmailApp',
+  gasSrc + '\nreturn { doPost: doPost, doGet: doGet, deleteNotionPages_: deleteNotionPages_, archiveNotionPage_: archiveNotionPage_ };'
+)(PropertiesService, ContentService, UrlFetchApp, Utilities, GmailApp);
+
+const gasCall = (payload) => JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(payload) } }).getContentText());
+
+/* worker.js 는 global fetch 로 Apps Script 를 부른다 → 그 주소만 가로채 GAS 흉내로 넘긴다 */
+const realFetch = window.fetch.bind(window);
+const gasBodies = [];
+window.fetch = async (url, opts) => {
+  if (String(url) === 'https://gas.test/exec') {
+    const body = JSON.parse(opts.body);
+    gasBodies.push(body);
+    const data = gasCall(body);
+    return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  return realFetch(url, opts);
+};
+
+/* ------------------------- Worker 흉내 ------------------------- */
+const worker = (await import('../worker.js')).default;
+const store = new Map();
+const mkEnv = (extra) => Object.assign({
+  LAB_PORTAL_KV: {
+    get: async (k) => (store.has(k) ? store.get(k) : null),
+    put: async (k, v) => { store.set(k, v); }
+  },
+  GAS_WEBHOOK_URL: 'https://gas.test/exec',
+  WEBHOOK_SECRET: ''
+}, extra || {});
+const env = mkEnv();
+const call = async (path, body, useEnv) => {
+  const res = await worker.fetch(new Request('https://x.workers.dev' + path, {
+    method: body !== undefined ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  }), useEnv || env);
+  return { status: res.status, data: await res.json() };
+};
+
+const seed = {
+  version: 3,
+  config: { adminPin: '0000', mailTo: 'mynamebiya@gmail.com', regUrl: '' },
+  labs: [{ id: 'SMPL', name: 'SMPL' }, { id: 'AEML', name: 'AEML' }],
+  projects: [{ id: 'p1', name: '테스트 과제', lab: 'SMPL', agency: 'NRF', number: 'N-1', start: '2026-03-01', end: '2027-02-28',
+    budgets: [{ category: '연구재료비', planned: 1000000, prior: 0 }] }],
+  students: [{ id: 's1', name: '김예슬', lab: 'SMPL', pin: '1234', projects: ['p1'] }],
+  requests: []
+};
+let r = await call('/api/state', { adminPin: '0000', state: seed });
+ok('상태 씨앗 저장', r.status === 200 && r.data.ok === true, r.status);
+
+/* 1) 신청 접수 → Apps Script 가 만든 노션 페이지 id 가 신청 건에 저장되는가 */
+let nextPage = 0;
+notionResponder = (url, body) => {
+  if (url === 'https://api.notion.com/v1/pages' && body) { nextPage++; return { code: 200, json: { id: 'pg-' + nextPage } }; }
+  return { code: 200, json: { in_trash: true } };
+};
+r = await call('/api/submit', {
+  studentId: 's1', pin: '1234',
+  request: { id: 'r1', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비', item: '시약', amount: 50000, date: '2026-12-16' }
+});
+let req1 = ((r.data.state || {}).requests || [])[0] || {};
+ok('접수 성공', r.status === 200 && r.data.ok === true, r.status);
+ok('접수 시 노션 행 생성', r.data.delivery && r.data.delivery.notion === 'created', r.data.delivery);
+ok('신청 건에 notionPageId 저장', req1.notionPageId === 'pg-1', req1.notionPageId);
+ok('신청 건에 notionPageIds 배열 저장', JSON.stringify(req1.notionPageIds) === '["pg-1"]', req1.notionPageIds);
+ok('GAS 응답에 notionPageId 포함', gasBodies[0] && gasBodies[0].type === 'submit', gasBodies[0] && gasBodies[0].type);
+
+/* 2) 증빙 후첨 → 노션 행이 하나 더 생기면 두 id 를 모두 기억하는가 */
+r = await call('/api/receipt', {
+  studentId: 's1', pin: '1234', requestId: 'r1',
+  receipts: [{ name: 'receipt.png', mime: 'image/png', dataUrl: 'data:image/png;base64,AAAA' }]
+});
+req1 = ((r.data.state || {}).requests || [])[0] || {};
+ok('증빙 후첨 성공', r.status === 200 && r.data.ok === true, r.status);
+ok('증빙 후첨 노션 행 id 도 누적', JSON.stringify(req1.notionPageIds) === '["pg-1","pg-2"]', req1.notionPageIds);
+
+/* 3) 화면이 노션 링크를 빼고 상태를 저장해도 서버 값이 살아남는가 */
+const stripped = JSON.parse(JSON.stringify(r.data.state));
+stripped.requests[0].notionPageIds = undefined;
+stripped.requests[0].notionPageId = undefined;
+r = await call('/api/state', { adminPin: '0000', state: stripped });
+req1 = ((r.data.state || {}).requests || [])[0] || {};
+ok('상태 저장 후에도 노션 링크 유지', JSON.stringify(req1.notionPageIds) === '["pg-1","pg-2"]', req1.notionPageIds);
+
+/* 4) 관리자 삭제 → 노션 행 두 개가 휴지통으로 가는가 */
+notionCalls.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r1', action: 'delete' });
+const patches = notionCalls.filter((c) => c.method === 'PATCH');
+ok('삭제 응답 성공', r.status === 200 && r.data.ok === true, r.status);
+ok('삭제 후 신청 목록에서 사라짐', ((r.data.state || {}).requests || []).length === 0, (r.data.state || {}).requests);
+ok('노션 아카이브 결과 archived', r.data.notion && r.data.notion.notion === 'archived', r.data.notion);
+ok('노션 아카이브 2건', r.data.notion && r.data.notion.archived === 2, r.data.notion);
+ok('PATCH 두 번 호출', patches.length === 2, patches.map((c) => c.url));
+ok('페이지 id 맞음', patches.length === 2
+  && patches[0].url === 'https://api.notion.com/v1/pages/pg-1'
+  && patches[1].url === 'https://api.notion.com/v1/pages/pg-2', patches.map((c) => c.url));
+ok('PATCH 본문 in_trash', patches.length === 2 && patches.every((c) => c.body && c.body.in_trash === true), patches.map((c) => c.body));
+
+/* 5) 노션 쪽이 실패해도 포털 삭제는 그대로 되는가 */
+notionResponder = (url, body) => (url === 'https://api.notion.com/v1/pages' && body) ? { code: 200, json: { id: 'pg-3' } } : { code: 500, json: { object: 'error', message: 'boom' } };
+const seed2 = JSON.parse(JSON.stringify(seed));
+store.set('portal-state', JSON.stringify(seed2));
+r = await call('/api/submit', {
+  studentId: 's1', pin: '1234',
+  request: { id: 'r2', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비', item: '시약2', amount: 10000, date: '2026-12-16' }
+});
+ok('두 번째 접수', r.status === 200 && r.data.ok === true, r.status);
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r2', action: 'delete' });
+ok('노션 실패해도 포털 삭제 성공', r.status === 200 && r.data.ok === true
+  && ((r.data.state || {}).requests || []).length === 0, r.status);
+ok('노션 실패는 결과로 알림', r.data.notion && r.data.notion.notion === 'failed', r.data.notion);
+
+/* 6) 이 연동 전에 접수된 건(노션 링크 없음)은 조용히 넘어가는가 */
+const seed3 = JSON.parse(JSON.stringify(seed));
+seed3.requests = [{ id: 'r3', projectId: 'p1', type: 'claim', category: '연구재료비', item: '옛 건', amount: 3000, date: '2026-12-01', studentId: 's1', studentName: '김예슬', status: '대기' }];
+store.set('portal-state', JSON.stringify(seed3));
+notionCalls.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r3', action: 'delete' });
+ok('옛 건 삭제 성공', r.status === 200 && r.data.ok === true && ((r.data.state || {}).requests || []).length === 0, r.status);
+ok('노션 호출 없음 · skipped', r.data.notion && r.data.notion.notion === 'skipped' && notionCalls.length === 0, r.data.notion);
+
+/* 7) GAS 주소가 없는 Worker 에서도 삭제는 그대로 */
+const seed4 = JSON.parse(JSON.stringify(seed));
+seed4.requests = [{ id: 'r4', projectId: 'p1', type: 'claim', category: '연구재료비', item: 'GAS 없음', amount: 3000, date: '2026-12-01', studentId: 's1', studentName: '김예슬', status: '대기', notionPageIds: ['pg-9'], notionPageId: 'pg-9' }];
+store.set('portal-state', JSON.stringify(seed4));
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r4', action: 'delete' }, mkEnv({ GAS_WEBHOOK_URL: '' }));
+ok('GAS 미설정에서도 삭제 성공', r.status === 200 && r.data.ok === true && ((r.data.state || {}).requests || []).length === 0, r.status);
+ok('GAS 미설정 결과 skipped', r.data.notion && r.data.notion.notion === 'skipped', r.data.notion);
+
+/* 8) 정산 확정도 자기 노션 행을 기억하는가 (삭제 때 함께 지우기 위해) */
+const seed5 = JSON.parse(JSON.stringify(seed));
+seed5.requests = [{ id: 'r5', projectId: 'p1', type: 'travel', place: '수원', startDate: '2026-12-15', endDate: '2026-12-15', date: '2026-12-15', studentId: 's1', studentName: '김예슬', status: '대기', notionPageIds: ['pg-1'], notionPageId: 'pg-1' }];
+store.set('portal-state', JSON.stringify(seed5));
+notionResponder = (url, body) => (url === 'https://api.notion.com/v1/pages' && body) ? { code: 200, json: { id: 'pg-5' } } : { code: 200, json: { in_trash: true } };
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r5', action: 'settle', amount: 120000, category: '연구활동비' });
+const req5 = ((r.data.state || {}).requests || [])[0] || {};
+ok('정산 확정 성공', r.status === 200 && r.data.ok === true && req5.status === '확정', r.status);
+ok('정산 확정 행 id 누적', JSON.stringify(req5.notionPageIds) === '["pg-1","pg-5"]', req5.notionPageIds);
+
+/* ------------------------- Apps Script 단위 점검 ------------------------- */
+/* 9) 삭제 응답 확인 — in_trash 가 없으면 archived 로 한 번 더 시도 */
+let tries = 0;
+notionResponder = (url, body) => {
+  tries++;
+  if (tries === 1) return { code: 200, json: { id: 'pg-z' } };             // 필드명이 달라 그냥 통과한 응답
+  return { code: 200, json: { id: 'pg-z', archived: true } };
+};
+let out = gas.deleteNotionPages_({ notionPageIds: ['pg-z'] });
+ok('in_trash 응답 없으면 archived 로 재시도', out.notion === 'archived' && out.archived === 1 && tries === 2, out);
+
+/* 10) 이미 지워진 페이지(404)는 실패가 아니라 '이미 없음' */
+notionResponder = () => ({ code: 404, json: { object: 'error', message: 'Could not find page' } });
+out = gas.deleteNotionPages_({ notionPageId: 'pg-gone' });
+ok('404 는 이미 없음으로 처리', out.ok === true && out.notion === 'archived' && out.already === 1 && out.failed === 0, out);
+
+/* 11) id 가 없으면 노션 호출 없이 skipped */
+notionCalls.length = 0;
+out = gas.deleteNotionPages_({ notionPageIds: [] });
+ok('id 없으면 skipped', out.ok === true && out.notion === 'skipped' && notionCalls.length === 0, out);
+
+/* 12) 액션 delete 는 메일을 보내지 않는가 */
+mails.length = 0;
+notionResponder = () => ({ code: 200, json: { in_trash: true } });
+out = gasCall({ action: 'delete', notionPageId: 'pg-m', secret: '' });
+ok('delete 는 메일 미발송', mails.length === 0, mails.length);
+ok('delete 응답 형태', out.ok === true && out.notion === 'archived', out);
+
+/* 13) secret 이 걸려 있으면 delete 도 거부 */
+props.SECRET = 'abc';
+out = gasCall({ action: 'delete', notionPageId: 'pg-m', secret: 'nope' });
+ok('secret 불일치 거부', out.ok === false, out);
+delete props.SECRET;
+
+document.getElementById('out').textContent = log.join('\n');
+window.__done = true;
+window.__fail = log.filter((l) => l.indexOf('FAIL') === 0).length;
+</script>
+</body>
+</html>

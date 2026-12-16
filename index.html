@@ -2080,12 +2080,22 @@ function armOrDeleteRequest(el){
 
 async function deleteRequest(id){
   S.requests = (S.requests || []).filter(x => x.id !== id);
+  let notion = null, serverOk = true;
   if(mode === 'worker' && workerUrl){
-    try { const res = await api('/api/admin/settle', { adminPin: session.pin, requestId: id, action:'delete' }); if(res.state) S = res.state; }
-    catch(e){ toast('서버 반영 실패 — 브라우저에서만 삭제했습니다', 'err'); }
+    try {
+      const res = await api('/api/admin/settle', { adminPin: session.pin, requestId: id, action:'delete' });
+      if(res.state) S = res.state;
+      notion = res.notion || null;
+    }
+    catch(e){ serverOk = false; toast('서버 반영 실패 — 브라우저에서만 삭제했습니다', 'err'); }
   }
   saveLocal(); render();
-  toast('신청 기록을 삭제했습니다', 'ok');
+  if(!serverOk) return;
+  /* 노션 할 일도 함께 지워졌는지 그대로 알려 준다 */
+  if(notion && notion.notion === 'archived') toast('신청 기록과 노션 할 일을 함께 삭제했습니다', 'ok');
+  else if(notion && notion.notion === 'failed') toast('신청 기록은 삭제했습니다. 노션 할 일은 지우지 못했으니 노션에서 확인하세요', 'err');
+  else if(notion && notion.notion === 'skipped') toast('신청 기록을 삭제했습니다 (노션 할 일은 연결된 기록이 없어 그대로 둡니다)', 'ok');
+  else toast('신청 기록을 삭제했습니다', 'ok');
 }
 
 /* ------------------------------ 설정 처리 ------------------------------ */
