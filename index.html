@@ -863,7 +863,7 @@ function viewLogin(){
   +     (lab ? '<p class="hint" style="margin-top:8px">이 주소는 <b>' + esc(lab.name) + '</b> 학생 전용입니다. 화면에는 ' + esc(lab.name) + ' 소속 학생과 ' + esc(lab.name) + ' 과제 내역만 나옵니다.</p>' : '')
   +     '<div class="divider">또는</div>'
   +     '<button class="btn btn-block" data-action="goto-admin">관리자로 로그인</button>'
-  +     '<p class="hint">테스트용 PIN — 학생 <b>1234</b> · 관리자 <b>0000</b>. 관리자 화면에서 학생별 PIN과 관리자 PIN을 바꿀 수 있습니다.</p>'
+  +     '<p class="hint">PIN이 기억나지 않으면 관리자에게 문의하세요.</p>'
   +   '</div>'
   + '</div></div>';
 }
@@ -1767,7 +1767,6 @@ function openAdminLogin(){
     + '<button class="btn btn-primary" type="submit" style="flex:1">들어가기</button>'
     + '<button class="btn" type="button" data-action="close-modal">취소</button>'
     + '</div>'
-    + '<p class="hint">초기 관리자 PIN은 <b>0000</b> 입니다. 로그인 후 설정 탭에서 바꿀 수 있습니다.</p>'
     + '</form></div>');
   const input = document.getElementById('ai-pin');
   if(input) setTimeout(() => input.focus(), 60);
