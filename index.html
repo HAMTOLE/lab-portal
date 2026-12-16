@@ -340,7 +340,8 @@
     table.mx tbody th.cat,table.mx thead th.corner{width:auto;min-width:78px;font-size:11px;padding:9px 9px}
     .mx-proj .nm{font-size:11px}
     .mx-proj .mt{font-size:9.5px}
-    .mx-proj .mt .no,.mx-proj .mt .sep{display:none}
+    .mx-proj .mt .sep{display:none}
+    .mx-proj .mt .period{width:100%;line-height:1.4}
     .mx-line{font-size:10px;gap:5px}
     .mx-line b{font-size:10px}
     .mx-line.rem b{font-size:11px}
@@ -884,11 +885,8 @@ function viewStudent(stu){
     +   '</div>'
     +   '<div class="infobar">'
     +     '<span>' + labBadge(p.lab) + '</span>'
-    +     (p.agency ? '<span><span class="k">지원기관</span>' + esc(p.agency) + '</span>' : '')
-    +     (p.leadOrg ? '<span><span class="k">주관기관</span>' + esc(p.leadOrg) + '</span>' : '')
     +     (p.pi ? '<span><span class="k">책임자명</span>' + esc(p.pi) + '</span>' : '')
-    +     '<span><span class="k">과제번호</span>' + esc(p.number) + '</span>'
-    +     '<span><span class="k">사업기간</span>' + dot(p.start) + ' ~ ' + dot(p.end) + '</span>'
+    +     '<span><span class="k">과제기간</span>' + dot(p.start) + ' ~ ' + dot(p.end) + '</span>'
     +     '<span style="margin-left:auto"><span class="k">과제 잔액</span><b>' + won(totalPlanned - totalUsed) + '원</b></span>'
     +   '</div>'
 
@@ -1163,7 +1161,7 @@ function matrixCard(projectList){
       + matrixTable(list) + '</div>';
   }).join('');
   return '<div class="card" style="margin-bottom:12px">'
-    + '<div class="card-head"><div><h2 class="card-title">연구실별 전체 연구비 현황</h2>'
+    + '<div class="card-head"><div><h2 class="card-title">연구비 현황</h2>'
     +   '<div class="card-sub">가로: 과제 · 세로: 세목 · 각 칸에 편성액 / 사용액 / 남은 금액 (단위: 원) · 넓은 표는 옆으로 넘겨 볼 수 있습니다</div></div>'
     +   '<div class="mx-tools">'
     +     '<span class="small muted">' + (labs.length > 1 ? '두 연구실 전체' : esc(labOf(labs[0]).name) + ' 기준') + '</span>'
@@ -1185,8 +1183,8 @@ function matrixTable(projects){
   const head = '<tr><th class="corner">세목</th>' + projects.map(p =>
       '<th><div class="mx-proj"><span class="nm" title="' + esc(p.name) + '">' + esc(p.name) + '</span>'
       + '<span class="mt">' + (p.pi ? '<span class="pi">' + esc(p.pi) + '</span>' : '')
-      +   (p.pi && p.number ? '<span class="sep" style="color:#c3ccda">·</span>' : '')
-      +   (p.number ? '<span class="no">' + esc(p.number) + '</span>' : '') + '</span></div></th>').join('') + '</tr>';
+      +   (p.pi ? '<span class="sep" style="color:#c3ccda">·</span>' : '')
+      +   '<span class="period">' + dot(p.start) + ' ~ ' + dot(p.end) + '</span></span></div></th>').join('') + '</tr>';
   const body = rows.map(cat => {
     const cells = projects.map(p => {
       const b = (statsBy[p.id] || []).find(x => x.category === cat);
