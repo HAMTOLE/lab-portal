@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0F2942">
+<meta name="theme-color" content="#0D4A54">
 <title>🧪 연구실 할 일</title>
 <style>
   /* ============================================================
@@ -21,8 +21,6 @@
     --ink-3:#7C93AA;
     --line:#D9E3EF;
     --line-2:#C7D5E5;
-    --grid:rgba(15,41,66,.055);
-    --grid-2:rgba(15,41,66,.095);
     --mint:#10B981;
     --mint-d:#0A8A61;
     --mint-soft:#E2F8F0;
@@ -52,8 +50,6 @@
       --ink-3:#6F8AA3;
       --line:#1E3044;
       --line-2:#273D54;
-      --grid:rgba(120,190,255,.055);
-      --grid-2:rgba(120,190,255,.10);
       --mint:#2DD4A0;
       --mint-d:#12B183;
       --mint-soft:#0E2A26;
@@ -82,13 +78,6 @@
     touch-action:manipulation;
     -webkit-font-smoothing:antialiased;
     background-color:var(--paper);
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
-      linear-gradient(var(--grid-2) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-2) 1px, transparent 1px);
-    background-size:20px 20px, 20px 20px, 100px 100px, 100px 100px;
-    background-position:-1px -1px, -1px -1px, -1px -1px, -1px -1px;
   }
   .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em;}
   .app{
@@ -612,6 +601,470 @@
 
   /* 채널은 그대로, 스크롤 그림자만 살짝 */
   .channels{box-shadow:0 6px 10px -8px rgba(15,41,66,.18), 0 1px 0 var(--line);}
+</style>
+<style id="theme-mint">
+  /* ============================================================
+     테마: 소프트 바이오 민트 (Soft Bio-Mint) — 2026-12-16 적용
+     · 배경 연민트 단색 #edf6f4 (격자무늬 없음)
+     · 딥 틸 #0d4a54 헤더 · 순백 라운드 20px 카드 · 원형 체크
+     · 여유로운 행간(1.6) · 알약형 필터 탭
+     위 기본 CSS(계측 대시보드 톤)를 색·라운드·여백만 덮어쓴다.
+     기능·구조·JS 는 그대로다.
+     ============================================================ */
+/* ============================================================
+   시안 D · 소프트 바이오 민트 (Soft Bio-Mint)
+   아주 연하고 산뜻한 민트그레이 단색 배경 · 딥 틸 헤더 + 밝은 민트
+   순백 카드 + 부드러운 틸 틴트 그림자/테두리 · 라운드감과 여유로운 행간
+   ============================================================ */
+:root{
+  --paper:#edf6f4;
+  --paper-2:#e3f0ee;
+  --card:#ffffff;
+  --navy:#0d4a54;
+  --navy-2:#156270;
+  --navy-3:#093a43;
+  --ink:#10353a;
+  --ink-2:#4d6d70;
+  --ink-3:#82a0a1;
+  --line:#cce3df;
+  --line-2:#b3d4ce;
+  --grid:transparent;
+  --grid-2:transparent;
+  --mint:#17b597;
+  --mint-d:#0d8b74;
+  --mint-soft:#dff4ee;
+  --cyan:#22a3c2;
+  --cyan-soft:#e1f3f8;
+  --amber:#c8841a;
+  --amber-soft:#fbf1dc;
+  --coral:#e06767;
+  --coral-soft:#fcebeb;
+  --panel-ink:#f0fcfa;
+  --panel-mute:#9bc9cf;
+  --shadow:0 2px 4px rgba(13,74,84,.04), 0 12px 24px -16px rgba(13,74,84,.32);
+  --r:20px;
+}
+
+body{
+  background-color:#edf6f4;
+  background-image:none;
+  color:#10353a;
+  line-height:1.6;
+}
+.app{padding-bottom:calc(34px + env(safe-area-inset-bottom));}
+
+/* ---------- 헤더: 딥 틸 + 밝은 민트 ---------- */
+.panel{
+  margin:12px 12px 0;
+  border-radius:28px;
+  padding:20px 18px 17px;
+  background:
+    radial-gradient(120% 100% at 88% -12%, rgba(124,240,214,.30) 0%, rgba(124,240,214,0) 55%),
+    radial-gradient(110% 90% at -10% 115%, rgba(52,190,200,.26) 0%, rgba(52,190,200,0) 60%),
+    linear-gradient(165deg,#14606d 0%,#0d4a54 55%,#0a3b45 100%);
+  box-shadow:0 18px 34px -22px rgba(13,74,84,.65), inset 0 1px 0 rgba(255,255,255,.10);
+}
+.panel::before{display:none;}
+.panel::after{display:none;}
+.atom{opacity:.09;right:-46px;top:8px;}
+.mark{
+  border-radius:16px;
+  background:rgba(255,255,255,.12);
+  border-color:rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25);
+}
+.brand h1{font-size:21px;letter-spacing:-.015em;}
+.eyebrow{color:#a6dadd;letter-spacing:.15em;}
+.brand .eyebrow{font-size:9px;letter-spacing:.09em;}
+.lnk{
+  height:31px;
+  border-radius:12px;
+  color:#d8f3f1;
+  border-color:rgba(255,255,255,.2);
+  background:rgba(255,255,255,.08);
+}
+.lnk.primary{
+  color:#043a34;
+  border-color:#8ff0dc;
+  background:linear-gradient(180deg,#a6f5e4,#6fe4cd);
+  box-shadow:none;
+  font-weight:800;
+}
+.lnk.primary:active{background:#8ff0dc;}
+.tag{
+  padding:5px 10px;
+  border-radius:999px;
+  color:#cfeeee;
+  background:rgba(255,255,255,.08);
+  border-color:rgba(255,255,255,.16);
+}
+.tag.mint{
+  color:#b8f7e9;
+  border-color:rgba(143,240,220,.42);
+  background:rgba(111,228,205,.15);
+}
+.gauges{
+  margin-top:16px;
+  border-radius:18px;
+  background:rgba(5,45,52,.38);
+  border-color:rgba(255,255,255,.12);
+}
+.gauge{padding:12px 12px 11px;}
+.g-lbl{letter-spacing:.15em;}
+.g-ko{font-size:11.5px;}
+.g-val{font-size:27px;font-weight:800;letter-spacing:-.03em;}
+.g-val.go{color:#8ff5dd;}
+.g-val.warn{color:#ffd48f;}
+.bar{
+  height:10px;
+  margin-top:8px;
+  border-radius:999px;
+  background:rgba(255,255,255,.12);
+  box-shadow:none;
+}
+.bar i{
+  border-radius:999px;
+  background:linear-gradient(90deg,#2fd3ad,#8ff5dd);
+  box-shadow:none;
+}
+.bar span{display:none;}
+.sync{margin-top:12px;}
+.sync .dot{background:#8ff5dd;box-shadow:0 0 6px rgba(143,245,221,.7);}
+
+/* ---------- 필터 탭 (알약형) ---------- */
+.channels{
+  padding:12px 14px 11px;
+  margin-top:10px;
+  gap:6px;
+  background:#edf6f4;
+  box-shadow:none;
+}
+.ch{
+  height:34px;
+  padding:0 10px;
+  border-radius:999px;
+  border-color:#cce3df;
+  background:#fff;
+  color:#4d6d70;
+  box-shadow:0 1px 2px rgba(13,74,84,.05);
+  font-size:12px;
+  gap:4px;
+}
+.ch i{
+  border-radius:999px;
+  padding:1px 4px;
+  background:#e3f0ee;
+  color:#6e8d8f;
+}
+.ch.on{
+  background:#0d4a54;
+  border-color:#0d4a54;
+  color:#fff;
+  box-shadow:0 8px 16px -10px rgba(13,74,84,.6);
+}
+.ch.on i{background:#8ff5dd;color:#073b42;}
+
+/* ---------- 그룹 헤더 ---------- */
+.list{padding:0 14px;}
+.group + .group{margin-top:20px;}
+.gh{padding:2px 4px 10px;gap:9px;}
+.gh-lbl{letter-spacing:.16em;}
+.gh-ko{font-size:12.5px;}
+.gh .rule{background:#cce3df;}
+.gh-n{color:#82a0a1;}
+
+/* ---------- 카드: 둥글고 여유롭게 ---------- */
+.task{
+  padding:15px 13px 15px 16px;
+  margin-bottom:12px;
+  border-radius:20px;
+  border:1px solid #cce3df;
+  box-shadow:0 2px 4px rgba(13,74,84,.04), 0 12px 24px -18px rgba(13,74,84,.35);
+  background:#fff;
+}
+.task::before{width:4px;}
+.task.overdue::before{background:linear-gradient(180deg,#e98f8f,#f4b6a4);}
+.task.today::before{background:linear-gradient(180deg,#16b597,#6fe6cf);}
+.task.upcoming::before{background:linear-gradient(180deg,#22a3c2,#8adcea);}
+.t-title{
+  font-size:15px;
+  line-height:1.42;
+  letter-spacing:-.015em;
+  color:#10353a;
+}
+.big .t-title{font-size:15.5px;line-height:1.4;letter-spacing:-.015em;}
+.big-top{gap:10px;}
+.meta{gap:6px;margin-top:9px;}
+
+.tick{
+  border-radius:50%;
+  border:1.8px solid #b3d4ce;
+  background:#fff;
+}
+.tick[aria-pressed="true"]{
+  background:#17b597;
+  border-color:#0d8b74;
+}
+.fold{
+  flex:0 0 28px;
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  background:#e9f4f2;
+  border-color:#b3d4ce;
+  color:#2c6a70;
+}
+.fold[aria-expanded="true"]{
+  background:#0d4a54;
+  border-color:#0d4a54;
+  color:#fff;
+}
+.fund{
+  padding:9px 11px;
+  border-radius:14px;
+  background:#f4faf9;
+  border:1px dashed #b9d9d3;
+}
+.chip{
+  height:22px;
+  padding:0 8px;
+  border-radius:999px;
+  background:#e9f4f2;
+  border-color:#cce3df;
+  color:#4d6d70;
+}
+.chip.date{color:#10353a;}
+.chip.cat{background:transparent;}
+.chip.portal{border-radius:999px;}
+
+/* ---------- 진행률 · 단계 ---------- */
+.prog{margin-top:11px;gap:9px;}
+.prog-lbl{letter-spacing:.15em;}
+.pseg{gap:4px;}
+.pseg i{
+  height:8px;
+  border-radius:999px;
+  background:#e9f4f2;
+  border-color:#cce3df;
+  box-shadow:none;
+}
+.pseg i.on{
+  background:linear-gradient(180deg,#39dab2,#14af90);
+  border-color:#0d8b74;
+  box-shadow:none;
+}
+.big-body{
+  margin-top:12px;
+  padding-top:10px;
+  border-top:1px dashed #b3d4ce;
+}
+.steps{gap:2px;}
+.step{
+  min-height:42px;
+  padding:3px 0;
+  gap:9px;
+}
+.step .tick{flex:0 0 22px;width:22px;height:22px;border-radius:50%;}
+.step-no{flex:0 0 19px;font-size:9px;}
+.step-txt{
+  font-size:14px;
+  line-height:1.5;
+  letter-spacing:-.012em;
+  color:#10353a;
+}
+.step-due{
+  padding:3px 7px;
+  border-radius:999px;
+  background:#e9f4f2;
+  border-color:#cce3df;
+  color:#4d6d70;
+}
+.addstep{
+  height:44px;
+  padding:0 5px 0 11px;
+  border-radius:14px;
+  background:#f4faf9;
+  border:1.5px dashed #b3d4ce;
+}
+.addstep:focus-within{border-color:#17b597;background:#fff;}
+.addstep .plus{color:#0d8b74;}
+.addin{font-size:13.5px;}
+.addin::placeholder{color:#82a0a1;}
+.addgo{
+  height:32px;
+  padding:0 13px;
+  border-radius:999px;
+  background:#fff;
+  border-color:#b3d4ce;
+  color:#2c6a70;
+}
+
+/* ---------- 새 기록 카드 ---------- */
+.newcard{
+  margin:22px 14px 0;
+  padding:18px 16px 16px;
+  border-radius:24px;
+  border-color:#cce3df;
+  box-shadow:var(--shadow);
+}
+.newcard::before{
+  height:4px;
+  background:linear-gradient(90deg,#39dab2,#7de3ef);
+}
+.newcard .eyebrow{color:#82a0a1;}
+.newcard h2{font-size:16.5px;}
+.fld{margin-bottom:14px;}
+.fld-lbl{color:#82a0a1;}
+.fld input{border-bottom:1.5px solid #b3d4ce;}
+.fld input::placeholder{color:#82a0a1;}
+.fld input:focus{border-bottom-color:#17b597;}
+.seg{gap:7px;}
+.seg button{
+  height:34px;
+  padding:0 13px;
+  border-radius:999px;
+  background:#e9f4f2;
+  border-color:#cce3df;
+  color:#4d6d70;
+}
+.seg button.on{background:#0d4a54;border-color:#0d4a54;color:#fff;}
+.addbtn{
+  height:50px;
+  border-radius:16px;
+  background:linear-gradient(180deg,#5fe0c2,#19b394);
+  color:#053a30;
+  box-shadow:0 10px 20px -12px rgba(23,181,151,.8), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.newcard-foot{font-size:9px;letter-spacing:.08em;color:#82a0a1;}
+.foot{
+  margin:22px 16px 0;
+  border-top:1px dashed #cce3df;
+  color:#82a0a1;
+}
+.foot a{color:#4d6d70;border-bottom-color:#b3d4ce;}
+
+/* ============================================================
+   소프트 바이오 민트 · 다크 모드 (같은 톤 유지)
+   배경은 딥 틸그레이, 카드는 살짝 밝은 틸, 포인트는 같은 민트.
+   라이브의 prefers-color-scheme: dark 대응을 그대로 살린다.
+   ============================================================ */
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#08191c;
+    --paper-2:#0d2429;
+    --card:#0f2a2f;
+    --navy:#052e35;
+    --navy-2:#0a4450;
+    --navy-3:#03212a;
+    --ink:#e3f4f1;
+    --ink-2:#9fc1c2;
+    --ink-3:#6f9698;
+    --line:#1c3b40;
+    --line-2:#2a4d52;
+    --mint:#34d5ad;
+    --mint-d:#16b18f;
+    --mint-soft:#0e2f2b;
+    --cyan:#48c5de;
+    --cyan-soft:#0a2a33;
+    --amber:#e2a84f;
+    --amber-soft:#2a2114;
+    --coral:#ef8383;
+    --coral-soft:#2e1a1a;
+    --panel-ink:#eafaf7;
+    --panel-mute:#8fb8ba;
+    --shadow:0 2px 4px rgba(0,0,0,.34), 0 12px 24px -16px rgba(0,0,0,.75);
+  }
+
+  body{background-color:#08191c;color:#e3f4f1;}
+
+  .panel{
+    background:
+      radial-gradient(120% 100% at 88% -12%, rgba(64,225,196,.22) 0%, rgba(64,225,196,0) 55%),
+      radial-gradient(110% 90% at -10% 115%, rgba(34,163,194,.20) 0%, rgba(34,163,194,0) 60%),
+      linear-gradient(165deg,#0a4753 0%,#062e35 55%,#04232a 100%);
+    box-shadow:0 18px 34px -22px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .mark{
+    background:rgba(255,255,255,.10);
+    border-color:rgba(255,255,255,.18);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .gauges{background:rgba(3,22,26,.5);border-color:rgba(255,255,255,.10);}
+  .bar{background:rgba(255,255,255,.12);}
+
+  /* 필터 탭 */
+  .channels{background:#08191c;box-shadow:none;}
+  .ch{background:var(--card);border-color:var(--line);color:var(--ink-2);box-shadow:0 1px 2px rgba(0,0,0,.35);}
+  .ch i{background:var(--paper-2);color:var(--ink-3);}
+  .ch.on{background:var(--mint);border-color:var(--mint);color:#04241f;box-shadow:0 8px 16px -10px rgba(0,0,0,.8);}
+  .ch.on i{background:rgba(4,36,31,.18);color:#04241f;}
+
+  /* 그룹 헤더 */
+  .gh .rule{background:var(--line);}
+  .gh-n{color:var(--ink-3);}
+
+  /* 카드 */
+  .task{
+    background:var(--card);
+    border-color:var(--line);
+    box-shadow:0 2px 4px rgba(0,0,0,.30), 0 12px 24px -18px rgba(0,0,0,.80);
+  }
+  .t-title,.big .t-title{color:var(--ink);}
+  .tick{border-color:var(--line-2);background:var(--card);}
+  .fold{background:var(--paper-2);border-color:var(--line-2);color:var(--ink-2);}
+  .fold[aria-expanded="true"]{background:#124a52;border-color:#1d6b76;color:#eafffb;}
+  .fund{background:#0b2429;border-color:#254b50;}
+  .chip{background:var(--paper-2);border-color:var(--line);color:var(--ink-2);}
+  .chip.date{color:var(--ink);}
+  .chip.cat::before{background:var(--ink-2);}
+
+  /* 진행률 · 단계 */
+  .pseg i{background:var(--paper-2);border-color:var(--line);}
+  .big-body{border-top-color:var(--line-2);}
+  .step-txt{color:var(--ink);}
+  .step-due{background:var(--paper-2);border-color:var(--line);color:var(--ink-2);}
+  .addstep{background:#0b2429;border-color:#254b50;}
+  .addstep:focus-within{background:var(--card);border-color:var(--mint);}
+  .addin{color:var(--ink);}
+  .addin::placeholder{color:var(--ink-3);}
+  .addgo{background:var(--card);border-color:var(--line-2);color:var(--ink-2);}
+
+  /* 새 기록 카드 */
+  .newcard{border-color:var(--line);}
+  .newcard .eyebrow{color:var(--ink-3);}
+  .fld input{border-bottom-color:var(--line-2);}
+  .fld input::placeholder{color:var(--ink-3);}
+  .seg button{background:var(--paper-2);border-color:var(--line);color:var(--ink-2);}
+  .seg button.on{background:var(--mint);border-color:var(--mint);color:#04241f;}
+  .newcard-foot{color:var(--ink-3);}
+
+  /* 하단 */
+  .foot{border-top-color:var(--line);color:var(--ink-3);}
+  .foot a{color:var(--ink-2);border-bottom-color:var(--line-2);}
+
+  /* 연결 시트 · 토스트 */
+  .sheet-bg{background:rgba(2,12,15,.66);}
+  .toast{background:#062e35;box-shadow:0 14px 30px -14px rgba(0,0,0,.9);}
+}
+
+  /* ---------- 라이브 390px 실측 보정 ----------
+     시스템 폰트로 렌더하면 필터 탭 5개가 몇 px 넘쳐 마지막 탭이 잘려 보인다.
+     알약 모양·글자 크기는 그대로 두고 좌우 여백과 간격만 살짝 줄여 한 줄에 담는다. */
+  .channels{gap:5px;}
+  .ch{padding:0 9px;}
+
+  /* ---------- 민트 톤에 맞춘 자잘한 보정 (라이트 모드) ----------
+     연결 시트·토스트는 기본 CSS 에서 네이비 계열이라 같은 틸 계열로 맞춘다. */
+  @media (prefers-color-scheme: light){
+    .sheet-bg{background:rgba(6,40,44,.46);}
+    .sheet-btns .solid{
+      background:linear-gradient(180deg,#5fe0c2,#19b394);color:#053a30;
+      box-shadow:0 10px 20px -12px rgba(23,181,151,.8), inset 0 1px 0 rgba(255,255,255,.4);
+    }
+    .toast{background:#0d4a54;box-shadow:0 14px 30px -14px rgba(13,74,84,.85);}
+    .toast.good{background:#0f8a72;}
+    .toast.bad{background:#b04a44;}
+  }
 </style>
 </head><body>
 <div class="app">
