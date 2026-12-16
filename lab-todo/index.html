@@ -294,6 +294,21 @@
   .tick[aria-pressed="true"] svg{opacity:1;}
   .tick:active{transform:scale(.9);}
 
+  /* 삭제 버튼 — 한 번 누르면 '확인?' 로 바뀌고 3초 안에 한 번 더 누르면 지운다 */
+  .del{
+    flex:0 0 auto;min-width:24px;height:24px;margin-top:1px;padding:0 2px;
+    border:1px solid transparent;border-radius:7px;background:transparent;
+    display:inline-flex;align-items:center;justify-content:center;gap:2px;
+    color:var(--ink-2);opacity:.75;
+    font-family:var(--sans);font-size:10px;font-weight:800;letter-spacing:-.02em;
+  }
+  .del:active,.del.armed{opacity:1;}
+  .del.armed{
+    color:#fff;background:var(--coral);border-color:var(--coral);
+    padding:0 7px;box-shadow:0 4px 10px -6px rgba(226,61,61,.9);
+  }
+  .del[disabled]{opacity:.35;}
+
   .body{flex:1;min-width:0;}
   .t-head{display:flex;align-items:baseline;gap:9px;}
   .t-title{
@@ -426,6 +441,8 @@
   .task.saving{opacity:.72;}
   .task.saving .tick{pointer-events:none;}
   .task.tmp::after{content:'';position:absolute;right:10px;top:10px;width:6px;height:6px;border-radius:50%;background:var(--mint);animation:pulse 1s ease-in-out infinite;}
+  .task.deleting{opacity:.45;}
+  .task.deleting .t-title{text-decoration:line-through;}
   .chip.date.doneon{color:var(--ink-3);background:transparent;border-color:var(--line);}
   .toast{
     position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));
@@ -688,6 +705,7 @@
   var CAL = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   var SPARK = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M12 3.5l1.7 5.1 5.1 1.7-5.1 1.7L12 17.1l-1.7-5.1-5.1-1.7 5.1-1.7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   var FLASK = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M9.2 3h5.6M10.4 3v5.1L5.6 17.3A2.6 2.6 0 0 0 7.9 21h8.2a2.6 2.6 0 0 0 2.3-3.7L13.6 8.1V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var TRASH = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2A1.8 1.8 0 0 0 9.1 21h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.2 11v5.4M13.8 11v5.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -769,7 +787,8 @@
       amount: typeof x.amount === 'number' ? x.amount : null,
       project: x.project ? String(x.project) : '',
       saving: false,
-      temp: false
+      temp: false,
+      deleting: false
     };
   }
 
@@ -913,8 +932,8 @@
   function taskHTML(t, logs) {
     var b = bucketOf(t);
     var log = logs[t.id] || 'LOG--';
-    var h = '<article class="task ' + b + (t.done ? ' done' : '') + (t.saving ? ' saving' : '') + '" data-id="' + esc(t.id) + '">';
-    h += '<button class="tick" aria-pressed="' + (t.done ? 'true' : 'false') + '" aria-label="' + (t.done ? '완료 해제' : '완료 체크') + '"' + (t.saving ? ' disabled' : '') + '>' + CHECK + '</button>';
+    var h = '<article class="task ' + b + (t.done ? ' done' : '') + (t.saving ? ' saving' : '') + (t.deleting ? ' deleting' : '') + '" data-id="' + esc(t.id) + '">';
+    h += '<button class="tick" aria-pressed="' + (t.done ? 'true' : 'false') + '" aria-label="' + (t.done ? '완료 해제' : '완료 체크') + '"' + (t.saving || t.deleting ? ' disabled' : '') + '>' + CHECK + '</button>';
     h += '<div class="body"><div class="t-head"><div class="t-title">' + esc(t.title) + '</div>'
       + '<span class="logid mono">' + log + '</span></div>';
     if (t.amount != null) {
@@ -928,7 +947,15 @@
     h += '<span class="chip src">' + SPARK + esc(t.source) + '</span>';
     if (t.portal) h += '<span class="chip portal">◈ 포털 접수</span>';
     if (t.done && t.doneOn) h += '<span class="chip date doneon">완료 ' + t.doneOn.slice(5).replace('-', '.') + '</span>';
-    h += '</div></div></article>';
+    h += '</div></div>';
+    if (!t.temp) {
+      var armed = delArm && delArm.id === t.id && (Date.now() - delArm.at) < DEL_CONFIRM_MS;
+      h += '<button class="del' + (armed ? ' armed' : '') + '" type="button" data-del="1" data-id="' + esc(t.id) + '"'
+        + ' aria-label="' + (armed ? '한 번 더 누르면 삭제' : '할 일 삭제') + '"'
+        + (t.deleting ? ' disabled' : '') + '>'
+        + (t.deleting ? '지우는 중' : (armed ? '확인?' : TRASH)) + '</button>';
+    }
+    h += '</article>';
     return h;
   }
 
@@ -1046,12 +1073,82 @@
     txt.textContent = hhmm + ' · NOTION ' + state.tasks.length + ' ENTRIES';
   }
 
-  /* ---------- 완료 체크 ---------- */
+  /* ---------- 삭제 (한 번 더 누르기 확인) ----------
+     window.confirm 은 모바일·인앱 브라우저에서 막힐 수 있어,
+     첫 탭에 버튼이 '확인?' 으로 바뀌고 3초 안에 한 번 더 누르면 지운다. */
+  var DEL_CONFIRM_MS = 3000;
+  var delArm = null;   /* { id, at } */
+  var delTimer = 0;
+
   function findTask(id) {
     for (var i = 0; i < state.tasks.length; i++) if (state.tasks[i].id === id) return state.tasks[i];
     return null;
   }
 
+  function resetDelBtn(id) {
+    var el = document.querySelector('.del[data-id="' + id + '"]');
+    if (el && !el.disabled) {
+      el.classList.remove('armed');
+      el.innerHTML = TRASH;
+      el.setAttribute('aria-label', '할 일 삭제');
+    }
+  }
+
+  function armOrDelete(btn) {
+    var id = btn.getAttribute('data-id');
+    var t = findTask(id);
+    if (!t || t.deleting) return;
+    var armed = delArm && delArm.id === id && (Date.now() - delArm.at) < DEL_CONFIRM_MS;
+    if (armed) {
+      delArm = null;
+      if (delTimer) clearTimeout(delTimer);
+      deleteTask(t);
+      return;
+    }
+    /* 다른 건을 눌렀으면 먼저 눌렀던 버튼은 되돌린다 */
+    if (delArm && delArm.id !== id) resetDelBtn(delArm.id);
+    delArm = { id: id, at: Date.now() };
+    btn.classList.add('armed');
+    btn.textContent = '확인?';
+    btn.setAttribute('aria-label', '한 번 더 누르면 삭제');
+    if (delTimer) clearTimeout(delTimer);
+    delTimer = setTimeout(function () {
+      delArm = null;
+      resetDelBtn(id);
+    }, DEL_CONFIRM_MS);
+  }
+
+  function deleteTask(t) {
+    if (!t || t.temp || t.deleting) return;
+    t.deleting = true;
+    render();
+
+    api('/todos/' + encodeURIComponent(t.id), { method: 'DELETE' }).then(function () {
+      var i = state.tasks.indexOf(t);
+      if (i >= 0) state.tasks.splice(i, 1);
+      saveCache();
+      render();
+      toast('할 일을 지웠어요 · 노션에서도 같게 사라집니다', 'good');
+    }).catch(function (err) {
+      t.deleting = false;
+      render();
+      if (err.code === 401) {
+        openSettings('비밀키가 만료됐어요. 다시 넣어 주세요.');
+        return;
+      }
+      if (err.code === 405) {
+        toast('삭제 기능이 Worker에 아직 없어요 · Worker 재배포가 필요해요', 'bad');
+        return;
+      }
+      if (err.code === 0) {
+        toast('Worker 재배포가 필요해요 · 또는 연결이 끊겼어요', 'bad');
+        return;
+      }
+      toast('삭제하지 못했어요 · 잠시 뒤 다시 시도해 주세요', 'bad');
+    });
+  }
+
+  /* ---------- 완료 체크 ---------- */
   function toggle(t) {
     if (!t || t.saving || t.temp) return;
     var next = !t.done;
@@ -1213,6 +1310,11 @@
 
   /* ---------- 연결 ---------- */
   document.getElementById('list').addEventListener('click', function (e) {
+    var del = e.target.closest ? e.target.closest('.del') : null;
+    if (del) {
+      if (!del.disabled) armOrDelete(del);
+      return;
+    }
     var btn = e.target.closest ? e.target.closest('.tick') : null;
     if (!btn) return;
     var card = btn.closest('.task');

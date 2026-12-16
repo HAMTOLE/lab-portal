@@ -1335,11 +1335,6 @@ function adminIntake(pending, doneThisMonth, labId){
         ? '🎉 ' + esc(scope) + ' 미처리 신청이 없습니다. 새 신청이 들어오면 여기에 표시됩니다.'
         : '🎉 미처리 신청이 없습니다. 새 신청이 들어오면 여기에 표시됩니다.') + '</div></div>';
 
-  const settled = (S.requests || [])
-    .filter(r => (r.status === '승인' || r.status === '확정') && inLab(labId, reqLab(r)))
-    .sort((a, b) => (b.settledAt || b.date || '').localeCompare(a.settledAt || a.date || ''))
-    .slice(0, 5);
-
   return '<div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
     + '<h2 class="card-title" style="margin:0">미처리 신청 · 청구 목록</h2>'
     + (scope ? labBadge(labId) : '')
@@ -1347,20 +1342,7 @@ function adminIntake(pending, doneThisMonth, labId){
     + '<span class="small muted" style="margin-left:auto">이번 달 정산 ' + doneThisMonth.length + '건 · ' + wonWon(doneThisMonth.reduce((s, r) => s + (Number(r.amount) || 0), 0))
     +   (scope ? ' · ' + esc(scope) + ' 기준' : '') + '</span>'
     + '</div>'
-    + cards
-    + '<div class="card"><div class="card-head"><div><h2 class="card-title">최근 정산 완료</h2>'
-    +   '<div class="card-sub">최근 5건' + (scope ? ' · ' + esc(scope) + ' 소속만' : '') + ' · 클릭하면 해당 과제의 세목 잔액에 반영된 금액입니다</div></div></div>'
-    +   '<div class="table-scroll"><table class="tbl"><thead><tr><th>처리일</th><th>신청자</th><th>과제</th><th>세목</th><th>내용</th><th style="text-align:right">금액</th></tr></thead><tbody>'
-    +   (settled.length ? settled.map(r => {
-          const st = studentOf(r.studentId); const pr = projectOf(r.projectId);
-          return '<tr><td class="date">' + esc(md((r.settledAt || r.date || '').slice(0,10))) + '</td>'
-            + '<td class="name">' + esc(st ? st.name : '—') + '</td>'
-            + '<td>' + esc(pr ? pr.name : '—') + ' ' + labBadge(pr ? pr.lab : 'SMPL') + '</td>'
-            + '<td>' + esc(r.category || '—') + '</td>'
-            + '<td class="detail">' + esc(r.type === 'travel' ? (r.place || '') : (r.item || '')) + '</td>'
-            + '<td class="amt">' + wonWon(r.amount) + '</td></tr>';
-        }).join('') : '<tr><td colspan="6"><div class="empty">아직 정산 내역이 없습니다.</div></td></tr>')
-    +   '</tbody></table></div></div>';
+    + cards;
 }
 
 function pendingCard(r){

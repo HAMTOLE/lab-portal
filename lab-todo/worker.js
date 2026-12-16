@@ -17,6 +17,7 @@
      POST  /todos         할 일 추가  { title, category, due }  → { ok, item }
      PATCH /todos/:id     완료 체크/해제  { done:true|false }   → { ok, item }
                           (완료일은 완료할 때 오늘 날짜(KST), 해제하면 비웁니다)
+     DELETE /todos/:id    할 일 삭제 (노션 페이지를 휴지통으로)    → { ok, id }
 
    잠금
      APP_SECRET 이 있으면 모든 /todos 요청에 헤더 X-Todo-Key 가 필요합니다.
@@ -88,7 +89,7 @@ function allowedOrigin(env, request) {
 function corsHeaders(env, request) {
   return {
     "Access-Control-Allow-Origin": allowedOrigin(env, request),
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, X-Todo-Key",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -254,6 +255,17 @@ async function updateDone(env, pageId, done) {
   return await notionRequest(env, `/pages/${pageId}`, "PATCH", { properties }, NOTION_VERSION);
 }
 
+/* 삭제 — 노션 페이지를 휴지통(아카이브)으로 보낸다.
+   최신 API는 in_trash 를 쓰므로 archived 가 거절되면 한 번 더 시도한다. */
+async function archiveTodo(env, pageId) {
+  try {
+    return await notionRequest(env, `/pages/${pageId}`, "PATCH", { archived: true }, NOTION_VERSION);
+  } catch (err) {
+    if (!err || err.status !== 400) throw err;
+    return await notionRequest(env, `/pages/${pageId}`, "PATCH", { in_trash: true }, NOTION_VERSION);
+  }
+}
+
 /* ---------- Worker ---------- */
 
 export default {
@@ -278,7 +290,7 @@ export default {
         name: "lab-todo",
         secured: locked,
         dataSourceId: dsIdOf(env),
-        routes: ["GET /todos", "POST /todos", "PATCH /todos/:id"],
+        routes: ["GET /todos", "POST /todos", "PATCH /todos/:id", "DELETE /todos/:id"],
       });
     }
 
@@ -336,6 +348,21 @@ export default {
         const done = Boolean(body.done);
         const page = await updateDone(env, pageId, done);
         return json(env, request, { ok: true, item: itemOf(page) }, 200, noStore);
+      }
+
+      /* 삭제 */
+      if (request.method === "DELETE" && path.startsWith("/todos/")) {
+        const pageId = path.slice("/todos/".length);
+        if (!/^[0-9a-fA-F-]{32,40}$/.test(pageId)) {
+          return json(env, request, { ok: false, code: "bad_id", error: "할 일 id가 올바르지 않아요" }, 400, noStore);
+        }
+        try {
+          await archiveTodo(env, pageId);
+        } catch (err) {
+          /* 이미 지워진(휴지통에 있는) 페이지면 성공으로 본다 */
+          if (!(err && err.status === 404)) throw err;
+        }
+        return json(env, request, { ok: true, id: pageId }, 200, noStore);
       }
 
       return json(env, request, { ok: false, code: "method", error: "지원하지 않는 요청이에요" }, 405, noStore);
