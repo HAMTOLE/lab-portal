@@ -1,9 +1,14 @@
 /* ============================================================================
-   lab-todo · Cloudflare Worker
+   lab-todo · Cloudflare Worker (V2 · 큰 업무 + 단계 체크리스트)
    ----------------------------------------------------------------------------
    노션 「🧪 연구실 할 일」 DB  ↔  웹앱(https://hamtole.github.io/lab-portal/lab-todo/)
    를 이어 주는 무료 중계 서버입니다. 노션 토큰은 이 Worker 안에만 있고,
    공개 저장소(index.html)에는 절대 들어가지 않습니다.
+
+   V2 구조 (A안)
+     · 큰 업무 = 노션 DB의 페이지 1개
+     · 세부 단계 = 그 페이지 본문의 to_do 블록들  → item.steps:[{ id, text, done }]
+     · to_do 블록이 없는 페이지(기존 단건 할 일)는 steps: [] 로 내려가 단건 카드로 보입니다.
 
    환경 변수 (Cloudflare → Worker → Settings → Variables and Secrets)
      NOTION_TOKEN    필수   노션 통합 토큰 (ntn_...). 기존 Worker와 같은 값을 그대로 씁니다.
@@ -12,12 +17,19 @@
      ALLOWED_ORIGIN  선택   기본값 https://hamtole.github.io  ('*' 이면 어디서나 허용)
 
    라우트
-     GET   /              상태 확인 (이름·라우트·잠금 여부)
-     GET   /todos         할 일 목록  → { ok, items:[{id,title,category,source,due,done,doneOn,...}] }
-     POST  /todos         할 일 추가  { title, category, due }  → { ok, item }
-     PATCH /todos/:id     완료 체크/해제  { done:true|false }   → { ok, item }
-                          (완료일은 완료할 때 오늘 날짜(KST), 해제하면 비웁니다)
-     DELETE /todos/:id    할 일 삭제 (노션 페이지를 휴지통으로)    → { ok, id }
+     GET   /                          상태 확인 (이름·라우트·잠금 여부)
+     GET   /todos                     할 일 목록  → { ok, items:[{id,title,category,source,due,done,doneOn,...,steps:[...]}] }
+     POST  /todos                     할 일 추가  { title, category, due, steps? }  → { ok, item }
+     PATCH /todos/:id                 완료 체크/해제  { done:true|false }   → { ok, item }
+                                      (완료일은 완료할 때 오늘 날짜(KST), 해제하면 비웁니다)
+     DELETE /todos/:id                할 일 삭제 (노션 페이지를 휴지통으로)    → { ok, id }
+     POST  /todos/:id/steps           단계 추가  { text }  → { ok, step:{ id, text, done:false } }
+     PATCH /todos/:id/steps/:blockId  단계 체크/해제  { done:true|false }  → { ok, id, done }
+     DELETE /todos/:id/steps/:blockId 단계 삭제 (to_do 블록을 휴지통으로)      → { ok, id }
+
+   하위 요청 한도
+     GET /todos 는 페이지 목록을 읽은 뒤, 앞의 35건까지 단계 블록을 5건씩 묶어 병렬 조회합니다.
+     (DB 1 + 블록 최대 35 = 36 요청, 무료 플랜의 50 요청 한도 안) 블록 조회에 실패한 페이지는 steps: [] 로 폴백합니다.
 
    잠금
      APP_SECRET 이 있으면 모든 /todos 요청에 헤더 X-Todo-Key 가 필요합니다.
@@ -29,6 +41,12 @@ const NOTION_VERSION_LEGACY = "2022-06-28";  /* databases API (fallback) */
 
 const DS_FALLBACK = "4388d929-53b6-81a1-9452-000b5d032294";  /* 🧪 연구실 할 일 (data source) */
 const DB_FALLBACK = "4388d929-53b6-81ad-ba5b-e4e4491bf916";  /* 🧪 연구실 할 일 (database) */
+
+/* 단계(to_do 블록) 관련 한도 */
+const MAX_STEP_PAGES = 35;   /* GET /todos 에서 steps 를 조회할 페이지 수 상한 (하위 요청 한도 보호) */
+const STEP_CHUNK = 5;        /* 한 번에 병렬로 조회할 페이지 수 */
+const MAX_STEPS = 50;        /* 한 번에 추가/저장하는 단계 수 상한 */
+const MAX_STEP_TEXT = 500;   /* 단계 글자 수 상한 */
 
 /* 노션 속성 이름 — DB의 실제 열 이름과 같아야 합니다 */
 const P = {
@@ -66,6 +84,15 @@ function plainText(rich) {
     .map((r) => (r && (r.plain_text || (r.text && r.text.content))) || "")
     .join("")
     .trim();
+}
+
+function isNotionId(v) {
+  return /^[0-9a-fA-F-]{32,40}$/.test(String(v == null ? "" : v));
+}
+
+function cleanStepText(v) {
+  const raw = v && typeof v === "object" ? (v.text != null ? v.text : v.title) : v;
+  return String(raw == null ? "" : raw).trim().slice(0, MAX_STEP_TEXT);
 }
 
 function secretOf(env) {
@@ -112,6 +139,14 @@ function authorized(request, env) {
   if (!expected) return true;              /* 잠그지 않은 Worker */
   const got = String(request.headers.get("X-Todo-Key") || "").trim();
   return got.length > 0 && got === expected;
+}
+
+async function readJson(request, env) {
+  try {
+    return { body: await request.json() };
+  } catch {
+    return { error: json(env, request, { ok: false, code: "bad_json", error: "JSON 형식이 아니에요" }, 400, { "Cache-Control": "no-store" }) };
+  }
 }
 
 /* ---------- 노션 호출 ---------- */
@@ -207,6 +242,7 @@ function itemOf(page) {
     doneOn: isoDate(doneOnProp && doneOnProp.date && doneOnProp.date.start),
     url: page.url || "",
     editedAt: page.last_edited_time || "",
+    steps: [],
   };
   if (amountProp && typeof amountProp.number === "number") item.amount = amountProp.number;
   if (projectProp) {
@@ -214,6 +250,86 @@ function itemOf(page) {
     if (project) item.project = project;
   }
   return item;
+}
+
+/* ---------- 단계 (페이지 본문 to_do 블록) ---------- */
+
+/* 문자열 → 노션 to_do 블록 JSON */
+function toDoBlock(text) {
+  return {
+    object: "block",
+    type: "to_do",
+    to_do: {
+      rich_text: [{ type: "text", text: { content: String(text).slice(0, MAX_STEP_TEXT) } }],
+      checked: false,
+    },
+  };
+}
+
+/* 노션 블록 목록 → [{ id, text, done }] (to_do 블록만, 빈 글은 건너뜀) */
+function toDoSteps(results) {
+  const out = [];
+  for (const b of results || []) {
+    if (!b || b.type !== "to_do" || !b.to_do) continue;
+    const text = plainText(b.to_do.rich_text);
+    if (!text) continue;
+    out.push({ id: b.id, text, done: Boolean(b.to_do.checked) });
+  }
+  return out;
+}
+
+/* 페이지 본문에 to_do 블록들을 뒤에 붙이고, 만든 단계 목록을 돌려준다 */
+async function appendToDoBlocks(env, pageId, texts) {
+  const list = texts.slice(0, MAX_STEPS);
+  const data = await notionRequest(
+    env,
+    `/blocks/${pageId}/children`,
+    "PATCH",
+    { children: list.map(toDoBlock) },
+    NOTION_VERSION
+  );
+  const created = (data && data.results) || [];
+  return list.map((text, i) => {
+    const b = created[i] || null;
+    return {
+      id: (b && b.id) || "",
+      text,
+      done: Boolean(b && b.to_do && b.to_do.checked),
+    };
+  });
+}
+
+/* 한 페이지의 to_do 블록 읽기 — 실패하면 빈 배열 */
+async function fetchStepsForPage(env, pageId) {
+  try {
+    const data = await notionRequest(
+      env,
+      `/blocks/${pageId}/children?page_size=100`,
+      "GET",
+      null,
+      NOTION_VERSION
+    );
+    return toDoSteps(data && data.results);
+  } catch (err) {
+    return [];
+  }
+}
+
+/* 페이지 목록에 steps 를 붙인다 — 앞의 35건까지, 5건씩 묶어 병렬 조회 */
+async function attachSteps(env, items) {
+  const targets = items.slice(0, MAX_STEP_PAGES);
+  for (let i = 0; i < targets.length; i += STEP_CHUNK) {
+    const chunk = targets.slice(i, i + STEP_CHUNK);
+    await Promise.all(
+      chunk.map(async (item) => {
+        item.steps = await fetchStepsForPage(env, item.id);
+      })
+    );
+  }
+  for (const item of items) {
+    if (!Array.isArray(item.steps)) item.steps = [];
+  }
+  return items;
 }
 
 /* 새 할 일 추가 */
@@ -288,9 +404,18 @@ export default {
       return json(env, request, {
         ok: true,
         name: "lab-todo",
+        version: "v2",
         secured: locked,
         dataSourceId: dsIdOf(env),
-        routes: ["GET /todos", "POST /todos", "PATCH /todos/:id", "DELETE /todos/:id"],
+        routes: [
+          "GET /todos",
+          "POST /todos",
+          "PATCH /todos/:id",
+          "DELETE /todos/:id",
+          "POST /todos/:id/steps",
+          "PATCH /todos/:id/steps/:blockId",
+          "DELETE /todos/:id/steps/:blockId",
+        ],
       });
     }
 
@@ -303,66 +428,123 @@ export default {
     }
 
     try {
-      /* 목록 */
-      if (request.method === "GET" && path === "/todos") {
+      const parts = path.split("/").filter(Boolean);   /* ["todos", id?, "steps"?, blockId?] */
+      const method = request.method;
+
+      /* GET /todos — 페이지 + 본문 to_do 블록(단계) */
+      if (method === "GET" && parts.length === 1) {
         const pages = await queryTodos(env);
-        return json(
-          env,
-          request,
-          { ok: true, items: pages.map(itemOf), at: new Date().toISOString() },
-          200,
-          { "Cache-Control": "no-store" }
-        );
+        const items = await attachSteps(env, pages.map(itemOf));
+        return json(env, request, { ok: true, items, at: new Date().toISOString() }, 200, noStore);
       }
 
-      /* 추가 */
-      if (request.method === "POST" && path === "/todos") {
-        let body;
-        try {
-          body = await request.json();
-        } catch {
-          return json(env, request, { ok: false, code: "bad_json", error: "JSON 형식이 아니에요" }, 400, noStore);
-        }
+      /* POST /todos — 새 할 일(또는 단계가 있는 큰 업무) 추가 */
+      if (method === "POST" && parts.length === 1) {
+        const parsed = await readJson(request, env);
+        if (parsed.error) return parsed.error;
+        const body = parsed.body || {};
         const title = String(body.title || "").trim().slice(0, 200);
         if (!title) {
           return json(env, request, { ok: false, code: "no_title", error: "할 일 제목이 필요해요" }, 400, noStore);
         }
         const category = String(body.category || "").trim() || CATEGORY_FALLBACK;
         const due = isoDate(body.due);
+        const stepTexts = (Array.isArray(body.steps) ? body.steps : [])
+          .map(cleanStepText)
+          .filter(Boolean)
+          .slice(0, MAX_STEPS);
+
         const page = await createTodo(env, { title, category, due });
-        return json(env, request, { ok: true, item: itemOf(page) }, 200, noStore);
+        const item = itemOf(page);
+        if (stepTexts.length) {
+          try {
+            item.steps = await appendToDoBlocks(env, page.id, stepTexts);
+          } catch (err) {
+            /* 페이지는 이미 만들어졌으므로 되돌리지 않고, 단계만 못 붙였다고 알린다 */
+            item.steps = [];
+            item.stepsError = (err && err.message) || "단계를 추가하지 못했어요";
+          }
+        }
+        return json(env, request, { ok: true, item }, 200, noStore);
       }
 
-      /* 완료 체크 / 해제 */
-      if (request.method === "PATCH" && path.startsWith("/todos/")) {
-        const pageId = path.slice("/todos/".length);
-        if (!/^[0-9a-fA-F-]{32,40}$/.test(pageId)) {
-          return json(env, request, { ok: false, code: "bad_id", error: "할 일 id가 올바르지 않아요" }, 400, noStore);
-        }
-        let body;
-        try {
-          body = await request.json();
-        } catch {
-          return json(env, request, { ok: false, code: "bad_json", error: "JSON 형식이 아니에요" }, 400, noStore);
-        }
-        const done = Boolean(body.done);
-        const page = await updateDone(env, pageId, done);
-        return json(env, request, { ok: true, item: itemOf(page) }, 200, noStore);
-      }
+      /* 단계 라우트: /todos/:id/steps*, /todos/:id */
+      if (parts.length >= 2) {
+        const pageId = parts[1];
 
-      /* 삭제 */
-      if (request.method === "DELETE" && path.startsWith("/todos/")) {
-        const pageId = path.slice("/todos/".length);
-        if (!/^[0-9a-fA-F-]{32,40}$/.test(pageId)) {
-          return json(env, request, { ok: false, code: "bad_id", error: "할 일 id가 올바르지 않아요" }, 400, noStore);
+        /* POST /todos/:id/steps — 단계 1개 추가 */
+        if (method === "POST" && parts.length === 3 && parts[2] === "steps") {
+          if (!isNotionId(pageId)) {
+            return json(env, request, { ok: false, code: "bad_id", error: "할 일 id가 올바르지 않아요" }, 400, noStore);
+          }
+          const parsed = await readJson(request, env);
+          if (parsed.error) return parsed.error;
+          const text = cleanStepText((parsed.body || {}).text);
+          if (!text) {
+            return json(env, request, { ok: false, code: "no_text", error: "단계 내용이 필요해요" }, 400, noStore);
+          }
+          const created = await appendToDoBlocks(env, pageId, [text]);
+          const step = created[0] || { id: "", text, done: false };
+          return json(env, request, { ok: true, step }, 200, noStore);
         }
-        try {
-          await archiveTodo(env, pageId);
-        } catch (err) {
-          /* 이미 지워진(휴지통에 있는) 페이지면 성공으로 본다 */
-          if (!(err && err.status === 404)) throw err;
+
+        /* PATCH|DELETE /todos/:id/steps/:blockId */
+        if (parts.length === 4 && parts[2] === "steps") {
+          const blockId = parts[3];
+          if (!isNotionId(pageId)) {
+            return json(env, request, { ok: false, code: "bad_id", error: "할 일 id가 올바르지 않아요" }, 400, noStore);
+          }
+          if (!isNotionId(blockId)) {
+            return json(env, request, { ok: false, code: "bad_id", error: "단계 id가 올바르지 않아요" }, 400, noStore);
+          }
+
+          /* 단계 체크 / 해제 */
+          if (method === "PATCH") {
+            const parsed = await readJson(request, env);
+            if (parsed.error) return parsed.error;
+            const done = Boolean((parsed.body || {}).done);
+            await notionRequest(env, `/blocks/${blockId}`, "PATCH", { to_do: { checked: done } }, NOTION_VERSION);
+            return json(env, request, { ok: true, id: blockId, done }, 200, noStore);
+          }
+
+          /* 단계 삭제 (블록을 휴지통으로) */
+          if (method === "DELETE") {
+            try {
+              await notionRequest(env, `/blocks/${blockId}`, "DELETE", null, NOTION_VERSION);
+            } catch (err) {
+              /* 이미 지워진 블록이면 성공으로 본다 */
+              if (!(err && err.status === 404)) throw err;
+            }
+            return json(env, request, { ok: true, id: blockId }, 200, noStore);
+          }
+
+          return json(env, request, { ok: false, code: "method", error: "지원하지 않는 요청이에요" }, 405, noStore);
         }
-        return json(env, request, { ok: true, id: pageId }, 200, noStore);
+
+        /* /todos/:id — 완료 체크/해제 · 삭제 */
+        if (parts.length === 2) {
+          if (!isNotionId(pageId)) {
+            return json(env, request, { ok: false, code: "bad_id", error: "할 일 id가 올바르지 않아요" }, 400, noStore);
+          }
+
+          if (method === "PATCH") {
+            const parsed = await readJson(request, env);
+            if (parsed.error) return parsed.error;
+            const done = Boolean((parsed.body || {}).done);
+            const page = await updateDone(env, pageId, done);
+            return json(env, request, { ok: true, item: itemOf(page) }, 200, noStore);
+          }
+
+          if (method === "DELETE") {
+            try {
+              await archiveTodo(env, pageId);
+            } catch (err) {
+              /* 이미 지워진(휴지통에 있는) 페이지면 성공으로 본다 */
+              if (!(err && err.status === 404)) throw err;
+            }
+            return json(env, request, { ok: true, id: pageId }, 200, noStore);
+          }
+        }
       }
 
       return json(env, request, { ok: false, code: "method", error: "지원하지 않는 요청이에요" }, 405, noStore);
