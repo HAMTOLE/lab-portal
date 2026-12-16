@@ -256,6 +256,96 @@
   .status-off{color:var(--muted);font-weight:700;font-size:12px}
   .warn-box{background:var(--red-soft);border:1px solid #f7cdc9;color:#9b1c1c;border-radius:9px;padding:10px 12px;font-size:12px;font-weight:650}
 
+  /* ---------- 남은 예산 주의 문구 ---------- */
+  .remain-note{display:flex;align-items:flex-start;gap:8px;background:var(--orange-soft);border:1px solid var(--orange-line);border-left:3px solid var(--orange);border-radius:10px;padding:10px 13px;margin-top:13px;font-size:12px;line-height:1.55;color:#7c4406;font-weight:650;word-break:keep-all}
+  .remain-note .rn-ico{flex:0 0 auto;font-size:12.5px;font-weight:800;line-height:1.45;color:var(--orange)}
+  .remain-note b{font-weight:800;color:#65380a}
+  .remain-note.flush{margin-top:0;margin-bottom:12px}
+
+  /* ---------- 사용 내역: 과제별 그룹 ---------- */
+  .grp{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin-bottom:10px}
+  .grp:last-child{margin-bottom:0}
+  .grp-head{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:#fbfcfe;padding:11px 14px;cursor:pointer;font-family:inherit;color:inherit}
+  .grp-head:hover{background:#f4f8fd}
+  .grp-chev{flex:0 0 auto;color:#8b9ab0;font-size:11px;line-height:1;transition:transform .15s}
+  .grp.closed .grp-chev{transform:rotate(-90deg)}
+  .grp-name{display:flex;align-items:center;gap:7px;min-width:0;font-size:12.5px;font-weight:800;color:var(--ink);letter-spacing:-.01em;flex:1 1 auto}
+  .grp-name .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .grp-stats{flex:0 0 auto;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .grp-stats b{color:var(--ink2);font-weight:800}
+  .grp-stats .sp{color:#c3ccda}
+  .grp-body{border-top:1px solid var(--line2)}
+  .grp.closed .grp-body{display:none}
+  .hhead{display:grid;grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 186px;gap:10px;align-items:center;background:#f7f9fd;padding:8px 13px;border-bottom:1px solid var(--line2);font-size:11px;font-weight:800;color:#5a6b84;letter-spacing:.01em}
+  .hhead .ar{text-align:right}
+  .hrow{display:grid;grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 186px;gap:10px;align-items:start;padding:9px 13px;border-bottom:1px solid #f1f4fa;font-size:12px;color:var(--ink2)}
+  .hrow:last-child{border-bottom:0}
+  .hrow:hover{background:#fbfcff}
+  .hrow > div{min-width:0}
+  .c-date{grid-column:1;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+  .c-name{grid-column:2;white-space:nowrap;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+  .c-cat{grid-column:3;white-space:nowrap}
+  .c-detail{grid-column:4}
+  .c-detail .sub{display:block;color:#8b9ab0;font-size:11px;margin-top:1px}
+  .c-amt{grid-column:5;text-align:right;white-space:nowrap;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
+  .c-amt .pending{color:var(--orange);font-weight:700;font-size:11.5px}
+  .c-state{grid-column:6;white-space:nowrap}
+
+  /* ---------- 연구실별 전체 연구비 매트릭스 ---------- */
+  .mx-stack{margin-top:14px}
+  .mx-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .mx-lab + .mx-lab{margin-top:18px}
+  .mx-lab-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12.5px;font-weight:800;color:var(--ink)}
+  .mx-lab-head .pf{font-size:11.5px;font-weight:700;color:var(--muted)}
+  .mx-lab-head .cnt{margin-left:auto;font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+  .mx-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line2);border-radius:11px;background:#fff;width:fit-content;max-width:100%}
+  table.mx{border-collapse:separate;border-spacing:0;font-size:11px}
+  table.mx th,table.mx td{padding:0;border-bottom:1px solid #eef2f8;border-right:1px solid #eef2f8;vertical-align:top;text-align:left;background:#fff}
+  table.mx thead th{background:#f7f9fd;padding:9px 12px;width:178px;min-width:178px}
+  table.mx thead th.corner{position:sticky;left:0;z-index:3;width:auto;min-width:100px;background:#f1f6fd;font-size:10.5px;font-weight:800;color:#5a6b84;vertical-align:middle}
+  .mx-proj{display:flex;flex-direction:column;gap:4px}
+  .mx-proj .nm{font-size:11.5px;font-weight:800;color:var(--ink);line-height:1.35;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mx-proj .mt{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10px;font-weight:700;color:var(--muted)}
+  table.mx tbody th.cat{position:sticky;left:0;z-index:2;background:#fbfcfe;padding:10px 12px;width:auto;min-width:100px;font-size:11.5px;font-weight:800;color:var(--ink2);white-space:nowrap;vertical-align:middle}
+  table.mx tbody td{padding:9px 12px;width:178px}
+  .mx-cell{display:grid;gap:2px;font-variant-numeric:tabular-nums}
+  .mx-line{display:flex;align-items:baseline;justify-content:space-between;gap:7px;font-size:10.5px;line-height:1.45;color:var(--muted)}
+  .mx-line i{font-style:normal;font-weight:700;color:#93a1b6;font-size:10px}
+  .mx-line b{font-weight:750;color:var(--ink2);white-space:nowrap}
+  .mx-line.rem{margin-top:2px;padding-top:3px;border-top:1px dashed #e7ecf5}
+  .mx-line.rem i{color:#7f8ea6}
+  .mx-line.rem b{font-size:11.5px;font-weight:800;color:var(--blue-dark)}
+  .mx-line.rem b.over{color:var(--red)}
+  .mx-none{color:#b6c0cf;font-size:11px}
+  table.mx tbody tr.total th,table.mx tbody tr.total td{background:#f8fafd;border-top:2px solid var(--line)}
+  table.mx tbody tr.total th.cat{background:#f1f6fd;font-size:12px;color:var(--ink)}
+  table.mx tbody tr.total .mx-line b{font-size:11.5px;font-weight:800;color:var(--ink)}
+
+  @media (max-width:760px){
+    .remain-note{font-size:11.5px;padding:9px 11px;line-height:1.5}
+    .grp-head{flex-wrap:wrap;gap:4px 8px;padding:11px 12px}
+    .grp-name{flex:1 1 0;font-size:12px}
+    .grp-name .pn{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .grp-stats{width:100%;padding-left:18px;font-size:11px;margin-top:2px}
+    .hhead{display:none}
+    .hrow{grid-template-columns:auto 1fr auto;grid-template-areas:"name name amt" "date cat cat" "detail detail detail" "state state state";gap:3px 8px;padding:11px 12px}
+    .c-name{grid-area:name;white-space:normal;overflow:visible}
+    .c-amt{grid-area:amt;font-size:12.5px}
+    .c-date{grid-area:date;font-size:11px}
+    .c-cat{grid-area:cat;font-size:11px;color:var(--muted);font-weight:700}
+    .c-detail{grid-area:detail;margin-top:3px}
+    .c-state{grid-area:state;white-space:normal;margin-top:5px}
+    table.mx thead th{width:116px;min-width:116px;padding:8px 9px}
+    table.mx tbody td{width:116px;padding:8px 9px}
+    table.mx tbody th.cat,table.mx thead th.corner{width:auto;min-width:78px;font-size:11px;padding:9px 9px}
+    .mx-proj .nm{font-size:11px}
+    .mx-proj .mt{font-size:9.5px}
+    .mx-proj .mt .no,.mx-proj .mt .sep{display:none}
+    .mx-line{font-size:10px;gap:5px}
+    .mx-line b{font-size:10px}
+    .mx-line.rem b{font-size:11px}
+  }
+
   /* ---------- modal / toast ---------- */
   .modal{position:fixed;inset:0;background:rgba(16,29,51,.42);display:flex;align-items:center;justify-content:center;padding:18px;z-index:60}
   .modal-card{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(16,29,51,.28)}
@@ -444,6 +534,7 @@ let ui = {
   adminLab: null,            // 관리자 연구실 필터: '전체' | 'SMPL' | 'AEML' (?lab= 값으로 초기화)
   projectId: null,
   filter: '전체',
+  closedGroups: {},          // 사용 내역 과제 그룹 접힘 상태
   draft: newDraft('travel'),
   pendingFile: null,         // {requestId, mode:'add'|'replace'} 증빙 추가·교체 대상
   backendMsg: ''
@@ -821,6 +912,7 @@ function viewStudent(stu){
                 + '</div>';
             }).join('') : '<div class="empty">등록된 세목이 없습니다.</div>')
     +     '</div>'
+    +     remainNote()
     +   '</div>'
 
     /* 청구 작성 */
@@ -835,8 +927,11 @@ function viewStudent(stu){
     +     claimForm(p, stats)
     +   '</div>'
 
-    /* 전체 내역 */
-    +   historyCard(stu)
+    /* 전체 내역 — 과제별로 묶어서 */
+    +   historyCard(stu, projects)
+
+    /* 맨 하단 — 연구실별 전체 연구비 매트릭스 (학생은 자기 연구실 과제만) */
+    +   matrixCard((S.projects || []).filter(pr => inLab(labId || stu.lab, pr.lab)))
     + '</div>';
 }
 
@@ -926,7 +1021,7 @@ function fileBox(files, placeholder){
     + (list ? '<div class="file-list">' + list + '</div>' : '');
 }
 
-function historyCard(){
+function historyCard(stu, projects){
   const labId = portalLab();
   const lab = labId ? labOf(labId) : null;
   const mine = curStudent();
@@ -947,21 +1042,42 @@ function historyCard(){
     if(ui.filter === '출장비') return r.type === 'travel';
     return r.category === ui.filter;
   });
+  const totalAmount = visible.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+  /* 과제별로 묶어서 보여 준다 — 과제 헤더를 누르면 접히고 펴진다 */
+  const list = (projects || []).slice();
+  const listIds = list.map(p => p.id);
+  const groupOf = (p, rows) => {
+    if(!rows.length) return '';
+    const sum = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const gid = p ? p.id : '__etc';
+    const closed = !!(ui.closedGroups && ui.closedGroups[gid]);
+    const title = p ? p.name : '기타 과제';
+    return '<div class="grp' + (closed ? ' closed' : '') + '" data-grp="' + esc(gid) + '">'
+      + '<button type="button" class="grp-head" data-action="toggle-group" data-id="' + esc(gid) + '" aria-expanded="' + (closed ? 'false' : 'true') + '">'
+      +   '<span class="grp-chev" aria-hidden="true">▾</span>'
+      +   '<span class="grp-name">' + (p ? labBadge(p.lab) : '') + '<span class="pn" title="' + esc(title) + '">' + esc(title) + '</span></span>'
+      +   '<span class="grp-stats"><b>' + rows.length + '건</b><span class="sp">·</span><span>합계 <b>' + won(sum) + '원</b></span></span>'
+      + '</button>'
+      + '<div class="grp-body">'
+      +   '<div class="hhead"><div>날짜</div><div>신청자</div><div>세목</div><div>내용 / 출장정보</div><div class="ar">금액</div><div>증빙 · 상태</div></div>'
+      +   rows.map(r => reqRow(r, mine)).join('')
+      + '</div></div>';
+  };
+
+  const groups = list.map(p => groupOf(p, visible.filter(r => r.projectId === p.id))).join('')
+    + groupOf(null, visible.filter(r => listIds.indexOf(r.projectId) < 0));
 
   return '<div class="card">'
     + '<div class="card-head"><div><h2 class="card-title">연구비 사용한 전체 내역</h2>'
-    + '<div class="card-sub">전체 ' + visible.length + '건 · 신청자·세목 표시' + (mode === 'worker' ? ' · 실시간 공유' : '')
+    + '<div class="card-sub">과제별로 묶어서 표시 · 전체 ' + visible.length + '건 · 합계 ' + won(totalAmount) + '원' + (mode === 'worker' ? ' · 실시간 공유' : '')
     +   (lab ? ' · ' + esc(lab.name) + ' 한정' : '') + '</div></div>'
     + '<div class="small muted">세목별 필터</div></div>'
     + '<div class="chips">' + chips.map(c =>
         '<button class="chip' + (ui.filter === c ? ' active' : '') + '" data-action="set-filter" data-filter="' + esc(c) + '">' + esc(c) + '</button>').join('')
     + '</div>'
-    + '<div class="table-scroll"><table class="tbl"><thead><tr>'
-    +   '<th style="width:56px">날짜</th><th style="width:132px">신청자</th><th style="width:96px">세목</th>'
-    +   '<th>내용 / 출장정보</th><th style="width:104px;text-align:right">금액</th><th style="width:190px">증빙 · 상태</th>'
-    + '</tr></thead><tbody>'
-    + (visible.length ? visible.map(r => reqRow(r, mine)).join('') : '<tr><td colspan="6"><div class="empty">내역이 없습니다.</div></td></tr>')
-    + '</tbody></table></div></div>';
+    + (groups || '<div class="empty">내역이 없습니다.</div>')
+    + '</div>';
 }
 
 function reqRow(r, viewer){
@@ -971,11 +1087,11 @@ function reqRow(r, viewer){
   const recs = receiptsOf(r);
   const amount = r.amount == null ? '<span class="pending">금액 미정</span>' : wonWon(r.amount);
   const tt = isTravel ? String(r.travelType || '').trim() : '';
+  /* 과제명은 그룹 헤더에 있으므로 내역 줄에서는 내용만 보여 준다 */
   const detail = isTravel
     ? esc(r.place || '장소 미정') + '<span class="sub">' + (tt ? esc(tt) + ' · ' : '') + esc(travelLabel(r))
         + (r.purpose ? ' · ' + esc(r.purpose) : '') + (r.note ? ' · 기타: ' + esc(r.note) : '') + '</span>'
-    : esc(r.item || (claimTypeOf(r) === '재료비' ? '재료비 (증빙 첨부)' : r.category))
-        + '<span class="sub">' + esc(pr ? pr.name : '') + '</span>';
+    : esc(r.item || (claimTypeOf(r) === '재료비' ? '재료비 (증빙 첨부)' : r.category));
 
   let state = '';
   if(r.status === '대기') state += '<span class="tag tag-wait">' + (isTravel ? '출장 접수' : '접수 대기') + '</span>';
@@ -1000,15 +1116,157 @@ function reqRow(r, viewer){
     if(canEditReceipt) state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="add">+증빙 추가</button>';
   }
 
-  const canOpenProject = viewer && (viewer.projects || []).indexOf(r.projectId) >= 0;
-  return '<tr>'
-    + '<td class="date">' + esc(md(r.date)) + '</td>'
-    + '<td class="name">' + esc(stu ? stu.name : '—') + labBadge(pr ? pr.lab : (stu ? stu.lab : 'SMPL')) + '</td>'
-    + '<td class="cat">' + esc(r.category || (isTravel ? '연구활동비' : '—')) + '</td>'
-    + '<td class="detail">' + detail + '</td>'
-    + '<td class="amt">' + amount + '</td>'
-    + '<td class="state">' + state + '</td>'
-    + '</tr>';
+  return '<div class="hrow">'
+    + '<div class="c-date">' + esc(md(r.date)) + '</div>'
+    + '<div class="c-name">' + esc(stu ? stu.name : '—') + '</div>'
+    + '<div class="c-cat">' + esc(r.category || (isTravel ? '연구활동비' : '—')) + '</div>'
+    + '<div class="c-detail">' + detail + '</div>'
+    + '<div class="c-amt">' + amount + '</div>'
+    + '<div class="c-state">' + state + '</div>'
+    + '</div>';
+}
+
+/* ---------------- 남은 예산 주의 문구 · 맨 하단 연구비 매트릭스 ---------------- */
+function remainNote(cls){
+  return '<div class="remain-note' + (cls ? ' ' + cls : '') + '">'
+    + '<span class="rn-ico" aria-hidden="true">※</span>'
+    + '<span class="rn-text">남은 예산은 <b>대략적인 금액</b>으로 실제 장부와 다를 수 있습니다. 정확한 잔액 확인이 필요하면 담당자(<b>조은비</b>)에게 연락해 주세요.</span>'
+    + '</div>';
+}
+
+const CAT_ORDER = ['연구재료비','연구활동비','연구시설장비비','연구장비·기기비','연구추진비','연구과제추진비','학생인건비','간접비'];
+function orderCats(cats){
+  const rank = c => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length : i; };
+  return cats.slice().sort((a, b) => (rank(a) - rank(b)) || String(a).localeCompare(String(b), 'ko'));
+}
+function mxCell(planned, used, remain){
+  return '<div class="mx-cell">'
+    + '<span class="mx-line"><i>편성</i><b>' + won(planned) + '</b></span>'
+    + '<span class="mx-line"><i>사용</i><b>' + won(used) + '</b></span>'
+    + '<span class="mx-line rem"><i>남은</i><b' + (Number(remain) < 0 ? ' class="over"' : '') + '>' + won(remain) + '</b></span>'
+    + '</div>';
+}
+/* 엑셀(CSV) 내보내기는 화면에 실제로 그려진 표를 그대로 쓴다 */
+let matrixSnapshot = null;
+function matrixCard(projectList){
+  const projects = (projectList || []).filter(Boolean);
+  if(!projects.length){ matrixSnapshot = null; return ''; }
+  const labs = [];
+  projects.forEach(p => { if(labs.indexOf(p.lab) < 0) labs.push(p.lab); });
+  matrixSnapshot = { labs: labs.map(id => ({ lab: labOf(id), projects: projects.filter(p => p.lab === id) })) };
+  const sections = labs.map(labId => {
+    const list = projects.filter(p => p.lab === labId);
+    const l = labOf(labId);
+    return '<div class="mx-lab">'
+      + '<div class="mx-lab-head">' + labBadge(labId) + '<span class="pf">' + esc(l.professor || '') + '</span>'
+      +   '<span class="cnt">' + list.length + '개 과제</span></div>'
+      + matrixTable(list) + '</div>';
+  }).join('');
+  return '<div class="card" style="margin-bottom:12px">'
+    + '<div class="card-head"><div><h2 class="card-title">연구실별 전체 연구비 현황</h2>'
+    +   '<div class="card-sub">가로: 과제 · 세로: 세목 · 각 칸에 편성액 / 사용액 / 남은 금액 (단위: 원) · 넓은 표는 옆으로 넘겨 볼 수 있습니다</div></div>'
+    +   '<div class="mx-tools">'
+    +     '<span class="small muted">' + (labs.length > 1 ? '두 연구실 전체' : esc(labOf(labs[0]).name) + ' 기준') + '</span>'
+    +     '<button class="btn btn-sm btn-outline-blue" data-action="export-csv" title="화면에 보이는 표를 엑셀에서 바로 열리는 CSV 파일로 내려받습니다">📥 엑셀 다운로드</button>'
+    +   '</div></div>'
+    + remainNote()
+    + '<div class="mx-stack">' + sections + '</div>'
+    + '</div>';
+}
+function matrixTable(projects){
+  const statsBy = {};
+  const cats = [];
+  projects.forEach(p => {
+    const st = projectStats(p);
+    statsBy[p.id] = st;
+    st.forEach(b => { if(cats.indexOf(b.category) < 0) cats.push(b.category); });
+  });
+  const rows = orderCats(cats);
+  const head = '<tr><th class="corner">세목</th>' + projects.map(p =>
+      '<th><div class="mx-proj"><span class="nm" title="' + esc(p.name) + '">' + esc(p.name) + '</span>'
+      + '<span class="mt">' + (p.pi ? '<span class="pi">' + esc(p.pi) + '</span>' : '')
+      +   (p.pi && p.number ? '<span class="sep" style="color:#c3ccda">·</span>' : '')
+      +   (p.number ? '<span class="no">' + esc(p.number) + '</span>' : '') + '</span></div></th>').join('') + '</tr>';
+  const body = rows.map(cat => {
+    const cells = projects.map(p => {
+      const b = (statsBy[p.id] || []).find(x => x.category === cat);
+      return b ? '<td>' + mxCell(b.planned, b.used, b.remain) + '</td>' : '<td><span class="mx-none">—</span></td>';
+    }).join('');
+    return '<tr><th class="cat">' + esc(cat) + '</th>' + cells + '</tr>';
+  }).join('');
+  const totals = projects.map(p => {
+    const st = statsBy[p.id] || [];
+    return {
+      planned: st.reduce((s, b) => s + b.planned, 0),
+      used: st.reduce((s, b) => s + b.used, 0),
+      remain: st.reduce((s, b) => s + b.remain, 0)
+    };
+  });
+  return '<div class="mx-wrap"><table class="mx"><thead>' + head + '</thead><tbody>' + body
+    + '<tr class="total"><th class="cat">합계</th>' + totals.map(t => '<td>' + mxCell(t.planned, t.used, t.remain) + '</td>').join('') + '</tr>'
+    + '</tbody></table></div>';
+}
+
+/* ---------------- 맨 하단 표 → 엑셀(CSV) 내보내기 ---------------- */
+function csvCell(v){
+  const s = (v == null) ? '' : String(v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function matrixCsv(){
+  const snap = matrixSnapshot;
+  if(!snap || !snap.labs.length) return null;
+  const cols = [];
+  snap.labs.forEach(sec => sec.projects.forEach(p => cols.push({ p, lab: sec.lab })));
+  if(!cols.length) return null;
+  const rows = [];
+  /* 1행: 연구실·세목 + 과제별 3열(편성/사용/남은) / 2행: 열 이름 */
+  const head1 = ['연구실', '세목'], head2 = ['', ''];
+  cols.forEach(c => {
+    head1.push(snap.labs.length > 1 ? '[' + c.lab.name + '] ' + c.p.name : c.p.name, '', '');
+    head2.push('편성액', '사용액', '남은금액');
+  });
+  rows.push(head1, head2);
+  snap.labs.forEach(sec => {
+    const stats = {}, cats = [];
+    sec.projects.forEach(p => {
+      const st = projectStats(p);
+      stats[p.id] = st;
+      st.forEach(b => { if(cats.indexOf(b.category) < 0) cats.push(b.category); });
+    });
+    const line = (cat, pick) => {
+      const row = [sec.lab.name, cat];
+      cols.forEach(c => {
+        if(c.lab.id !== sec.lab.id){ row.push('', '', ''); return; }
+        const st = stats[c.p.id] || [];
+        const b = pick === 'cat' ? st.find(x => x.category === cat) : null;
+        if(pick === 'cat'){
+          row.push(b ? b.planned : '', b ? b.used : '', b ? b.remain : '');
+        } else {
+          row.push(st.reduce((s, x) => s + x.planned, 0), st.reduce((s, x) => s + x.used, 0), st.reduce((s, x) => s + x.remain, 0));
+        }
+      });
+      rows.push(row);
+    };
+    orderCats(cats).forEach(cat => line(cat, 'cat'));
+    line('합계', 'total');
+  });
+  return rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+}
+function exportMatrixCsv(){
+  const csv = matrixCsv();
+  if(csv == null){ toast('내보낼 연구비 표가 없습니다', 'err'); return; }
+  const snap = matrixSnapshot;
+  const name = snap.labs.length > 1 ? '전체' : String(snap.labs[0].lab.name || snap.labs[0].lab.id);
+  const fname = '전체연구비현황_' + name + '_' + todayStr() + '.csv';
+  /* UTF-8 BOM — 엑셀에서 한글이 깨지지 않게 */
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fname; a.rel = 'noopener'; a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  toast('엑셀 파일로 내려받았습니다 · ' + fname);
 }
 
 /* ----------------------------- 관리자 화면 ----------------------------- */
@@ -1051,6 +1309,7 @@ function viewAdmin(){
     +     '</div>'
     +   '</div>'
     +   (ui.adminTab === 'intake' ? adminIntake(pending, doneThisMonth, labId) : adminSettings(labId))
+    +   matrixCard((S.projects || []).filter(p => inLab(labId, p.lab)))
     + '</div>';
 }
 
@@ -1156,6 +1415,7 @@ function adminSettings(labId){
 
     /* 과제 */
     + '<h3 style="font-size:13px;font-weight:800;margin:6px 0 10px">과제 등록 · 수정</h3>'
+    + remainNote('flush')
     + (projects || '<div class="empty" style="border:1px dashed var(--line);border-radius:11px;margin-bottom:12px">' + (scope ? esc(scope) + ' 에 등록된 과제가 없습니다.' : '등록된 과제가 없습니다.') + '</div>')
     + '<div class="proj-card" style="background:#fafbfe">'
     +   '<div class="proname" style="margin-bottom:10px">+ 새 과제 추가</div>'
@@ -1359,6 +1619,15 @@ document.addEventListener('click', async (e) => {
       render(); break;
     }
     case 'set-filter': ui.filter = el.getAttribute('data-filter'); render(); break;
+    case 'toggle-group': {
+      const id = el.getAttribute('data-id');
+      ui.closedGroups = ui.closedGroups || {};
+      ui.closedGroups[id] = !ui.closedGroups[id];
+      const grp = el.closest('.grp');
+      if(grp){ grp.classList.toggle('closed', !!ui.closedGroups[id]); el.setAttribute('aria-expanded', ui.closedGroups[id] ? 'false' : 'true'); }
+      else render();
+      break;
+    }
     case 'pick-file': pickFile(null); break;
     case 'clear-file': {
       const idx = Number(el.getAttribute('data-idx'));
@@ -1369,6 +1638,7 @@ document.addEventListener('click', async (e) => {
     case 'add-receipt': pickFile(el.getAttribute('data-id'), el.getAttribute('data-mode') || 'add'); break;
     case 'preview-receipt': previewReceipt(el.getAttribute('data-id')); break;
     case 'preview-file': previewFile(el.getAttribute('data-id'), Number(el.getAttribute('data-idx'))); break;
+    case 'export-csv': exportMatrixCsv(); break;
     case 'admin-tab': ui.adminTab = el.getAttribute('data-tab'); render(); break;
     case 'admin-lab': ui.adminLab = el.getAttribute('data-lab') || ALL_LAB; render(); break;
     case 'copy-link': await copyLabLink(el.getAttribute('data-lab')); break;
