@@ -1966,6 +1966,8 @@ function previewFile(id, idx){
 }
 
 /* ------------------------------ 관리자 처리 ------------------------------ */
+/* 서버 저장 성공 여부를 true/false 로 돌려준다 — 실패했는데 '저장했습니다' 토스트가 뜨지 않도록
+   호출하는 쪽(saveAdminPin 등)이 결과를 확인할 수 있어야 한다. */
 async function persistAdmin(){
   saveLocal();
   if(mode === 'worker' && workerUrl && session && session.role === 'admin'){
@@ -1973,11 +1975,14 @@ async function persistAdmin(){
       const res = await api('/api/state', { adminPin: session.pin, state: S });
       if(res.state) S = res.state;
       ui.backendMsg = '동기화 ' + nowStr();
+      return true;
     } catch(e){
       ui.backendMsg = '동기화 실패: ' + e.message;
       toast('서버 저장 실패: ' + e.message, 'err');
+      return false;
     }
   }
+  return true;
 }
 
 async function settleTravel(id){
@@ -2122,10 +2127,27 @@ async function saveRegUrl(){
 }
 async function saveAdminPin(){
   const v = (document.getElementById('cfg-adminpin').value || '').trim();
-  if(!/^\d{4,8}$/.test(v)){ toast('관리자 PIN은 숫자 4자리로 정하세요', 'err'); return; }
+  if(!/^\d{4,8}$/.test(v)){ toast('관리자 PIN은 숫자 4~8자리로 정하세요', 'err'); return; }
+  const prevPin = S.config.adminPin;                 // 저장 실패 시 되돌릴 값
+  const isAdmin = !!(session && session.role === 'admin');
+  const prevSessionPin = isAdmin ? session.pin : '';  // 서버 인증은 '바꾸기 전' PIN 으로
+  // 새 PIN 은 화면·로컬 상태(config)에만 먼저 반영하고,
+  // 서버 저장(POST /api/state)에는 로그인 당시 PIN(session.pin)을 그대로 쓴다.
+  // 서버는 저장된 state 의 기존 PIN 으로 검증하므로, 새 PIN 을 먼저 넣으면 401 로 거절된다.
   S.config.adminPin = v;
-  if(session && session.role === 'admin') session.pin = v, sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  await persistAdmin(); render(); toast('관리자 PIN을 바꿨습니다', 'ok');
+  const saved = await persistAdmin();
+  if(!saved){
+    S.config.adminPin = prevPin;                      // 서버가 거절하면 화면 값도 원래대로
+    if(isAdmin && session){ session.pin = prevSessionPin; writeSession(session); }
+    render();
+    toast('관리자 PIN을 바꾸지 못했습니다 — 원래 PIN 이 그대로입니다', 'err');
+    return;
+  }
+  if(isAdmin){
+    session.pin = v;                                 // 저장에 성공한 뒤에만 세션 PIN 을 새 값으로
+    writeSession(session);
+  }
+  render(); toast('관리자 PIN을 바꿨습니다', 'ok');
 }
 
 async function connectWorker(urlOverride){
