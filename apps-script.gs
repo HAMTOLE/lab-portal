@@ -310,7 +310,7 @@ function archiveNotionPage_(token, pageId) {
     if (code >= 200 && code < 300) {
       var page = {};
       try { page = JSON.parse(text) || {}; } catch (e) { page = {}; }
-      if (page.in_trash === true || page.archived === true) return 'archived';
+      if (page.in_trash === true || page.archived === true || page.is_archived === true) return 'archived';
       lastErr = '응답에 휴지통 표시가 없습니다';
       continue;                                   // 필드 이름이 달라 그냥 넘어갔을 수 있다
     }
