@@ -1732,6 +1732,8 @@ document.addEventListener('submit', async (e) => {
     writeSession({ role:'student', studentId:id, pin, at:Date.now() });
     ui.projectId = (s.projects || [])[0] || null;
     ui.draft = newDraft('travel');
+    // 관리자가 방금 삭제·정산한 건이 이 화면에 남지 않도록 로그인 때 서버 상태를 새로 읽는다
+    await refreshFromServer();
     render();
     toast(s.name + ' 님, 반갑습니다');
   }
@@ -1749,6 +1751,7 @@ document.addEventListener('submit', async (e) => {
     writeSession({ role:'admin', pin, at:Date.now() });
     ui.adminTab = 'intake';
     ui.adminLab = portalLab() || ALL_LAB;
+    await refreshFromServer();
     closeModal(); render();
     toast('관리자 화면입니다');
   }
@@ -2213,6 +2216,21 @@ async function connectWorker(urlOverride){
     render(); toast('연결 실패: ' + err.message, 'err');
   }
 }
+/* 서버(Worker) 상태를 새로 읽어 화면에 반영 — 관리자가 삭제·정산한 결과를 학생 화면이 바로 따라가게 한다 */
+async function refreshFromServer(){
+  if(!workerUrl) return false;
+  try {
+    const res = await fetch(workerUrl.replace(/\/+$/, '') + '/api/state');
+    if(!res.ok) return false;
+    const data = await res.json();
+    if(data && data.ok && data.state && data.state.projects){
+      S = data.state; mode = 'worker'; saveLocal();
+      return true;
+    }
+  } catch(e){}
+  return false;
+}
+
 async function pushState(){
   if(!workerUrl){ toast('먼저 Worker URL을 연결하세요', 'err'); return; }
   try {
