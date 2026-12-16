@@ -1394,6 +1394,7 @@ function pendingCard(r){
       + '<button class="btn btn-warn" data-action="settle-travel" data-id="' + esc(r.id) + '">금액 확정 · 잔액 차감</button>'
       + '<button class="btn btn-ghost" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙 보기</button>'
       + '<button class="btn btn-ghost danger" data-action="reject-req" data-id="' + esc(r.id) + '">반려</button>'
+      + '<button class="btn btn-ghost danger" data-action="delete-req" data-id="' + esc(r.id) + '">삭제</button>'
       + '</div>'
     : '<div class="req-controls">'
       + '<button class="btn" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙 미리보기</button>'
