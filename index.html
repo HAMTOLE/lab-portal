@@ -2046,6 +2046,14 @@ async function setStatus(id, status){
 
 /* 삭제 확인 — window.confirm 은 일부 모바일·인앱 브라우저에서 막히므로 버튼 두 번 누르기로 확인한다.
    첫 클릭: 버튼 문구가 '정말 삭제?' 로 바뀌고 3초 안에 한 번 더 누르면 실제로 삭제된다. */
+function resetDeleteBtn(id){
+  const btn = document.querySelector('button[data-action="delete-req"][data-id="' + id + '"]');
+  if(btn && !btn.hasAttribute('disabled')){
+    btn.textContent = '삭제';
+    btn.classList.remove('armed');
+    btn.removeAttribute('title');
+  }
+}
 function armOrDeleteRequest(el){
   const id = el.getAttribute('data-id');
   const armed = ui.confirmDelete && ui.confirmDelete.id === id
@@ -2057,6 +2065,8 @@ function armOrDeleteRequest(el){
     el.setAttribute('disabled', 'disabled');
     return deleteRequest(id);
   }
+  // 다른 건을 누르면 먼저 눌렀던 버튼은 '삭제'로 되돌린다
+  if(ui.confirmDelete && ui.confirmDelete.id !== id) resetDeleteBtn(ui.confirmDelete.id);
   ui.confirmDelete = { id: id, at: Date.now() };
   el.textContent = '정말 삭제?';
   el.classList.add('armed');
@@ -2065,12 +2075,7 @@ function armOrDeleteRequest(el){
   clearTimeout(confirmDeleteTimer);
   confirmDeleteTimer = setTimeout(() => {
     ui.confirmDelete = null;
-    const still = document.querySelector('button[data-action="delete-req"][data-id="' + id + '"]');
-    if(still && !still.hasAttribute('disabled')){
-      still.textContent = '삭제';
-      still.classList.remove('armed');
-      still.removeAttribute('title');
-    }
+    resetDeleteBtn(id);
   }, CONFIRM_DELETE_MS);
 }
 
