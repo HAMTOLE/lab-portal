@@ -1845,13 +1845,11 @@ async function submitRequest(){
     const recs = await readFiles(d.files || []);
     if(recs.length){ req.receipts = recs; req.receipt = recs[0]; }   // 기존 단일 receipt 칸도 함께 채워 예전 Worker와 진행 중 배포본에도 대응
 
-    let delivery = null;
     if(mode === 'worker' && workerUrl){
       try {
         const res = await api('/api/submit', { studentId: stu.id, pin: session.pin, request: req });
         if(res.state){ S = res.state; saveLocal(); }
         else { S.requests.unshift(req); saveLocal(); }
-        delivery = res.delivery || null;
       } catch(err){
         S.requests.unshift(req); saveLocal();
         toast('서버 전송 실패 — 이 브라우저에 저장했습니다 (' + err.message + ')', 'err');
@@ -1862,11 +1860,7 @@ async function submitRequest(){
 
     ui.draft = newDraft(isTravel ? 'travel' : d.type);
     render();
-    const msg = delivery
-      ? '신청 완료 · 지메일 ' + (delivery.mail === 'sent' ? '전송' : (delivery.mail === 'skipped' ? '미설정' : '실패'))
-        + ' · 노션 ' + (delivery.notion === 'created' ? '할 일 추가' : (delivery.notion === 'skipped' ? '미설정' : '실패'))
-      : '신청 완료 — 이 브라우저에 저장했습니다';
-    toast(msg, 'ok');
+    toast('신청 완료', 'ok');
   } finally {
     busy = false;
   }
