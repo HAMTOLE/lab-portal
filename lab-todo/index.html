@@ -1060,7 +1060,8 @@ body{
     <div class="fld">
       <span class="fld-lbl">DUE</span>
       <div class="seg" id="segDue" role="group" aria-label="기한">
-        <button class="on" type="button" data-v="오늘">오늘</button>
+        <button class="on" type="button" data-v="없음">없음</button>
+        <button type="button" data-v="오늘">오늘</button>
         <button type="button" data-v="내일">내일</button>
         <button type="button" data-v="직접 선택">직접 선택</button>
       </div>
@@ -1134,7 +1135,8 @@ body{
   var GROUPS = [
     { key: 'overdue', en: 'OVERDUE', ko: '지연' },
     { key: 'today', en: 'TODAY', ko: '오늘 마감' },
-    { key: 'upcoming', en: 'UPCOMING', ko: '예정' }
+    { key: 'upcoming', en: 'UPCOMING', ko: '예정' },
+    { key: 'nodue', en: 'NO DATE', ko: '기한 없음' }
   ];
 
   var CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 12.8 10 17.5 19 7" stroke="#06231A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1248,7 +1250,7 @@ body{
   }
 
   function bucketOf(t) {
-    if (!t.due) return 'upcoming';
+    if (!t.due) return 'nodue';
     var d = daysDiff(t.due, kstToday());
     if (d < 0) return 'overdue';
     if (d === 0) return 'today';
@@ -1256,7 +1258,7 @@ body{
   }
 
   function ordered(list) {
-    var rank = { overdue: 0, today: 1, upcoming: 2 };
+    var rank = { overdue: 0, today: 1, upcoming: 2, nodue: 3 };
     return list.slice().sort(function (a, b) {
       var ra = rank[bucketOf(a)], rb = rank[bucketOf(b)];
       if (ra !== rb) return ra - rb;
@@ -1411,8 +1413,10 @@ body{
 
   function metaHTML(t, b) {
     var h = '<div class="meta">';
-    h += '<span class="chip date ' + b + '">' + CAL + '<span class="mono">' + shortDate(t) + '</span>'
-      + '<b class="mono">' + dayTag(t) + '</b></span>';
+    h += t.due
+      ? '<span class="chip date ' + b + '">' + CAL + '<span class="mono">' + shortDate(t) + '</span>'
+        + '<b class="mono">' + dayTag(t) + '</b></span>'
+      : '<span class="chip date nodue">' + CAL + '<span class="mono">기한 없음</span></span>';
     h += '<span class="chip cat c-' + esc(t.category) + '">' + esc(t.category) + '</span>';
     h += '<span class="chip src">' + SPARK + esc(t.source) + '</span>';
     if (t.portal) h += '<span class="chip portal">◈ 포털 접수</span>';
@@ -1891,18 +1895,21 @@ body{
 
   /* ---------- 새 할 일 ---------- */
   var newType = 'single';
-  var dueMode = '오늘';
+  var dueMode = '없음';
 
   function dueValue() {
+    if (dueMode === '없음') return '';
     var today = kstToday();
     if (dueMode === '오늘') return today;
     if (dueMode === '내일') return addDays(today, 1);
     var picked = $('duePick') ? $('duePick').value : '';
-    return /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today;
+    return /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : '';
   }
   function refreshDuePreview() {
     var el = $('duePreview');
-    if (el) el.textContent = 'DUE ' + fmtDate(dueValue());
+    if (!el) return;
+    var v = dueValue();
+    el.textContent = v ? 'DUE ' + fmtDate(v) : 'DUE 없음';
   }
 
   function addTask() {
@@ -1945,7 +1952,8 @@ body{
     setFilter('all');
     render();
 
-    var payload = { title: title, category: category, due: due };
+    var payload = { title: title, category: category };
+    if (due) payload.due = due;
     if (newType === 'big') payload.steps = [firstStep];
 
     state.busy = true;
