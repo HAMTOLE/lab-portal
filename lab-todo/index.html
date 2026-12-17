@@ -225,7 +225,7 @@
   .gh .rule{flex:1;height:1px;background:repeating-linear-gradient(90deg, var(--line-2) 0 3px, transparent 3px 6px);}
   .gh-n{font-size:9.5px;color:var(--ink-3);}
   .gh.overdue .gh-lbl{color:var(--coral);}
-  .gh.today .gh-lbl{color:var(--mint-d);}
+  .gh.today .gh-lbl{color:#C24B4B;}
 
   .task{
     position:relative;display:flex;gap:11px;align-items:flex-start;
@@ -238,7 +238,7 @@
     content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line-2);
   }
   .task.overdue::before{background:linear-gradient(180deg, var(--coral), #F08A6A);}
-  .task.today::before{background:linear-gradient(180deg, var(--mint), #56E0B6);}
+  .task.today::before{background:linear-gradient(180deg,#D65A5A,#E79090);}
   .task.upcoming::before{background:linear-gradient(180deg, var(--cyan), #7ED3F7);}
   .task.done{opacity:.62;}
   .task.done .t-title{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--ink-2);}
@@ -299,7 +299,7 @@
   .chip.date{font-family:var(--mono);font-weight:700;font-size:9.5px;letter-spacing:0;color:var(--ink);}
   .chip.date svg{opacity:.55;}
   .chip.date.overdue{color:var(--coral);background:var(--coral-soft);border-color:rgba(226,61,61,.25);}
-  .chip.date.today{color:var(--mint-d);background:var(--mint-soft);border-color:rgba(16,185,129,.28);}
+  .chip.date.today{color:#FFFFFF;background:#D65A5A;border-color:#C24B4B;}
   .chip.date.upcoming{color:#0B7FA8;background:var(--cyan-soft);border-color:rgba(14,165,233,.26);}
   .chip.cat{background:transparent;}
   .chip.cat::before{
@@ -800,34 +800,32 @@ body{
 .chip.cat{background:transparent;}
 .chip.portal{border-radius:999px;}
 
-/* ---------- D-DAY(오늘 마감) — 선명한 레드 ----------
-   지연(overdue)은 연한 코럴 톤 그대로 두고, 당일 마감만 꽉 찬 레드 + 흰 글씨로
-   한눈에 튀게 한다. 카드 왼쪽 띠·오늘 마감 그룹 라벨도 같은 레드로 맞춘다. */
+/* ---------- D-DAY(오늘 마감) — 코랄 레드 (3번 파스텔 팔레트) ----------
+   지연(overdue)은 연한 코럴 톤 그대로 두고, 당일 마감만 꽉 찬 코랄 레드 + 흰 글씨로
+   한눈에 튀게 한다. 카드 왼쪽 띠·오늘 마감 그룹 라벨도 같은 코랄로 맞춘다. */
 .chip.date.today{
-  color:#fff;
-  background:linear-gradient(180deg,#e02424,#c81a24);
-  border-color:#a8131d;
-  box-shadow:0 4px 10px -4px rgba(211,29,40,.55);
+  color:#FFFFFF;
+  background:#D65A5A;
+  border-color:#C24B4B;
+  box-shadow:0 4px 10px -5px rgba(198,74,74,.45);
   font-weight:800;
 }
 .chip.date.today svg{opacity:.95;}
 .chip.date.today b{font-weight:800;}
-.task.today::before{background:linear-gradient(180deg,#e0212c,#ff6a6a);}
-.gh.today .gh-lbl{color:#d31d28;}
+.task.today::before{background:linear-gradient(180deg,#D65A5A,#E79090);}
+.gh.today .gh-lbl{color:#C24B4B;}
 
-/* ---------- SMPL / AEML — 꽉 찬 솔리드 컬러 배지 ----------
-   연한 민트 배경·흰 카드 위에서도 즉시 구분되게 서로 다른 선명한 색 + 흰 글씨. */
+/* ---------- SMPL / AEML — 파스텔 민트 · 라일락 (3번) ----------
+   연한 민트 배경·흰 카드 위에서도 즉시 구분되게 파스텔 꽉 찬 배경 + 진한 글씨. */
 .chip.cat.c-SMPL,
 .chip.cat.c-AEML{
-  color:#fff;
   font-weight:800;
   letter-spacing:.01em;
   padding:0 9px;
-  border-color:transparent;
-  box-shadow:0 3px 8px -4px rgba(13,74,84,.5);
+  box-shadow:none;
 }
-.chip.cat.c-SMPL{background:linear-gradient(180deg,#2563eb,#1d4ed8);border-color:#1b45c0;}
-.chip.cat.c-AEML{background:linear-gradient(180deg,#7c3aed,#6d28d9);border-color:#5b21b6;}
+.chip.cat.c-SMPL{color:#0F5249;background:#BFE8DC;border-color:#9DD6C6;}
+.chip.cat.c-AEML{color:#4B347A;background:#E2DAF5;border-color:#C9BBE8;}
 .chip.cat.c-SMPL::before,
 .chip.cat.c-AEML::before{display:none;}
 .chip.cat.c-기타{color:#4d6d70;background:#e9f4f2;border-color:#cce3df;}
@@ -1450,7 +1448,9 @@ body{
         + '<b class="mono">' + dayTag(t) + '</b></span>'
       : '<span class="chip date nodue">' + CAL + '<span class="mono">기한 없음</span></span>';
     h += '<span class="chip cat c-' + esc(t.category) + '">' + esc(t.category) + '</span>';
-    h += '<span class="chip src">' + SPARK + esc(t.source) + '</span>';
+    var src = String(t.source == null ? '' : t.source).trim();
+    /* '직접 추가'는 내가 만든 할 일이라 출처 배지를 굳이 띄우지 않는다 */
+    if (src && src !== '직접 추가') h += '<span class="chip src">' + SPARK + esc(src) + '</span>';
     if (t.portal) h += '<span class="chip portal">◈ 포털 접수</span>';
     if (t.done && t.doneOn) h += '<span class="chip date doneon">완료 ' + fmtDate(t.doneOn) + '</span>';
     h += '</div>';
