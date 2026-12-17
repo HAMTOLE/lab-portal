@@ -800,6 +800,38 @@ body{
 .chip.cat{background:transparent;}
 .chip.portal{border-radius:999px;}
 
+/* ---------- D-DAY(오늘 마감) — 선명한 레드 ----------
+   지연(overdue)은 연한 코럴 톤 그대로 두고, 당일 마감만 꽉 찬 레드 + 흰 글씨로
+   한눈에 튀게 한다. 카드 왼쪽 띠·오늘 마감 그룹 라벨도 같은 레드로 맞춘다. */
+.chip.date.today{
+  color:#fff;
+  background:linear-gradient(180deg,#e02424,#c81a24);
+  border-color:#a8131d;
+  box-shadow:0 4px 10px -4px rgba(211,29,40,.55);
+  font-weight:800;
+}
+.chip.date.today svg{opacity:.95;}
+.chip.date.today b{font-weight:800;}
+.task.today::before{background:linear-gradient(180deg,#e0212c,#ff6a6a);}
+.gh.today .gh-lbl{color:#d31d28;}
+
+/* ---------- SMPL / AEML — 꽉 찬 솔리드 컬러 배지 ----------
+   연한 민트 배경·흰 카드 위에서도 즉시 구분되게 서로 다른 선명한 색 + 흰 글씨. */
+.chip.cat.c-SMPL,
+.chip.cat.c-AEML{
+  color:#fff;
+  font-weight:800;
+  letter-spacing:.01em;
+  padding:0 9px;
+  border-color:transparent;
+  box-shadow:0 3px 8px -4px rgba(13,74,84,.5);
+}
+.chip.cat.c-SMPL{background:linear-gradient(180deg,#2563eb,#1d4ed8);border-color:#1b45c0;}
+.chip.cat.c-AEML{background:linear-gradient(180deg,#7c3aed,#6d28d9);border-color:#5b21b6;}
+.chip.cat.c-SMPL::before,
+.chip.cat.c-AEML::before{display:none;}
+.chip.cat.c-기타{color:#4d6d70;background:#e9f4f2;border-color:#cce3df;}
+
 /* ---------- 진행률 · 단계 ---------- */
 .prog{margin-top:11px;gap:9px;}
 .prog-lbl{letter-spacing:.15em;}
@@ -1015,7 +1047,6 @@ body{
   <!-- ===== 채널 ===== -->
   <nav class="channels" id="channels" role="tablist" aria-label="목록 필터">
     <button class="ch on" role="tab" aria-selected="true" data-f="all">전체 <i id="cAll">0</i></button>
-    <button class="ch" role="tab" aria-selected="false" data-f="lab">연구실 <i id="cLab">0</i></button>
     <button class="ch" role="tab" aria-selected="false" data-f="smpl">SMPL <i id="cSmpl">0</i></button>
     <button class="ch" role="tab" aria-selected="false" data-f="aeml">AEML <i id="cAeml">0</i></button>
     <button class="ch" role="tab" aria-selected="false" data-f="done">완료됨 <i id="cDone">0</i></button>
@@ -1050,8 +1081,7 @@ body{
     <div class="fld">
       <span class="fld-lbl">CATEGORY</span>
       <div class="seg" id="segCat" role="group" aria-label="카테고리">
-        <button class="on" type="button" data-v="연구실">연구실</button>
-        <button type="button" data-v="SMPL">SMPL</button>
+        <button class="on" type="button" data-v="SMPL">SMPL</button>
         <button type="button" data-v="AEML">AEML</button>
         <button type="button" data-v="기타">기타</button>
       </div>
@@ -1132,6 +1162,9 @@ body{
     cat: 'labTodo.lastCat'
   };
 
+  /* 새 할 일 폼에서 고를 수 있는 연구실 구분 (연구실 공통 항목은 제거, 기타는 유지) */
+  var CATS = ['SMPL', 'AEML', '기타'];
+
   var GROUPS = [
     { key: 'overdue', en: 'OVERDUE', ko: '지연' },
     { key: 'today', en: 'TODAY', ko: '오늘 마감' },
@@ -1166,7 +1199,7 @@ body{
     authFail: false,
     syncedAt: 0,
     busy: false,
-    lastCat: readLS(LS.cat, '연구실') || '연구실'
+    lastCat: CATS.indexOf(readLS(LS.cat, '')) >= 0 ? readLS(LS.cat, '') : CATS[0]
   };
 
   /* ---------- 날짜 (한국 시간 기준) ---------- */
@@ -1395,7 +1428,6 @@ body{
     if (state.filter === 'done') return t.done;
     if (t.done) return false;
     if (state.filter === 'all') return true;
-    if (state.filter === 'lab') return t.category === '연구실';
     if (state.filter === 'smpl') return t.category === 'SMPL';
     if (state.filter === 'aeml') return t.category === 'AEML';
     return true;
@@ -1584,7 +1616,6 @@ body{
     var doneN = state.tasks.filter(function (t) { return t.done; }).length;
 
     $('cAll').textContent = open.length;
-    $('cLab').textContent = open.filter(function (t) { return t.category === '연구실'; }).length;
     $('cSmpl').textContent = open.filter(function (t) { return t.category === 'SMPL'; }).length;
     $('cAeml').textContent = open.filter(function (t) { return t.category === 'AEML'; }).length;
     $('cDone').textContent = doneN;
@@ -1919,7 +1950,8 @@ body{
     if (state.busy) return;
 
     var cat = (document.querySelector('#segCat button.on') || {}).dataset;
-    var category = (cat && cat.v) || state.lastCat || '연구실';
+    var category = (cat && cat.v) || state.lastCat || CATS[0];
+    if (CATS.indexOf(category) < 0) category = CATS[0];
     var due = dueValue();
 
     var firstInput = $('firstStep');
