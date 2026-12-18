@@ -954,6 +954,73 @@ body{
   .toast.good{background:#0f8a72;}
   .toast.bad{background:#b04a44;}
 </style>
+<style id="edit-preview">
+  /* ============================================================
+     수정 시안 — 연필(수정) 버튼 + 할 일 수정 시트
+     기존 민트 테마의 색·라운드·간격 값을 그대로 쓰고 크기만 맞춘다.
+     ============================================================ */
+  .ed{
+    flex:0 0 auto;width:24px;height:24px;margin-top:1px;padding:0;
+    border:1px solid transparent;border-radius:7px;background:transparent;
+    display:inline-flex;align-items:center;justify-content:center;
+    color:#4d6d70;opacity:.7;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .ed svg{width:14px;height:14px;display:block;}
+  .ed:active{opacity:1;background:#e9f4f2;border-color:#cce3df;}
+  .big-top .ed{margin-top:2px;}
+  .step .ed{width:22px;height:22px;margin:0;border-radius:6px;opacity:.55;}
+  .step .ed svg{width:13px;height:13px;}
+  .step:hover .ed{opacity:.8;}
+
+  /* ---------- 할 일 수정 시트 ---------- */
+  #editBg{background:rgba(6,40,44,.46);}
+  #editBg .sheet{padding-bottom:calc(18px + env(safe-area-inset-bottom));}
+  #editBg .note{word-break:keep-all;}
+  .sheet input.titlein{
+    font-family:var(--sans);font-size:15px;font-weight:700;letter-spacing:-.02em;
+    padding:11px 12px;color:#10353a;
+  }
+  .sheet .seg{margin-top:5px;}
+  .sheet .seg button{
+    height:34px;padding:0 13px;border-radius:999px;
+    background:#e9f4f2;border-color:#cce3df;color:#4d6d70;font-size:12px;
+  }
+  .sheet .seg button.on{background:#0d4a54;border-color:#0d4a54;color:#fff;}
+  .esec{margin-top:13px;}
+  .esec > .fld-lbl{margin-top:0;}
+  .estep-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:13px;}
+  .estep-head .fld-lbl{margin:0;}
+  .estep-head .fld-lbl b{font-weight:800;color:#4d6d70;}
+  .estep-n{font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:#82a0a1;}
+  .estep-n b{color:#0d8b74;font-weight:800;}
+  .editsteps{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
+  .erow{
+    display:flex;align-items:center;gap:8px;min-height:42px;padding:0 5px 0 10px;
+    border-radius:12px;background:#f4faf9;border:1.5px solid #cce3df;
+  }
+  .erow:focus-within{border-color:#17b597;background:#fff;}
+  .erow .eno{flex:0 0 15px;font-family:var(--mono);font-size:9px;font-weight:700;color:#82a0a1;letter-spacing:.02em;}
+  .erow.done .eno{color:#0d8b74;}
+  .erow input{
+    flex:1;min-width:0;margin:0;padding:0;border:0;background:transparent;border-radius:0;
+    font-family:var(--sans);font-size:13.5px;font-weight:600;letter-spacing:-.015em;color:#10353a;
+  }
+  .erow input:focus{border:0;}
+  .erow.done input{color:#82a0a1;text-decoration:line-through;text-decoration-thickness:1.2px;}
+  .erow .sdel{
+    flex:0 0 24px;width:24px;height:24px;padding:0;border:1px solid transparent;border-radius:7px;
+    background:transparent;color:#82a0a1;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .erow .sdel:active{background:#fdeceb;border-color:#f2cfcb;color:#b04a44;}
+  .estepadd{
+    width:100%;margin-top:7px;height:38px;border-radius:12px;
+    border:1.5px dashed #b3d4ce;background:#f4faf9;color:#0d8b74;
+    font-family:var(--sans);font-size:12px;font-weight:800;letter-spacing:-.01em;
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  }
+  .estepadd:active{background:#e9f4f2;}
+</style>
 </head><body>
 <div class="app">
 
@@ -1142,6 +1209,56 @@ body{
   </div>
 </div>
 
+<div class="sheet-bg" id="editBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="sheet-grab"></div>
+    <div class="eyebrow">EDIT ENTRY · NOTION</div>
+    <h2 id="editTitle">할 일 수정</h2>
+    <p class="note">제목·카테고리·기한과 단계 글자를 여기서 바로 고칠 수 있어요. 저장하면 노션에도 반영됩니다.</p>
+
+    <label class="fld-lbl" for="edName">TITLE</label>
+    <input class="titlein" id="edName" type="text" autocomplete="off" placeholder="할 일 제목">
+
+    <div class="esec">
+      <span class="fld-lbl">CATEGORY</span>
+      <div class="seg" id="edCat" role="group" aria-label="카테고리">
+        <button type="button" data-v="SMPL">SMPL</button>
+        <button class="on" type="button" data-v="AEML">AEML</button>
+        <button type="button" data-v="기타">기타</button>
+      </div>
+    </div>
+
+    <div class="esec">
+      <span class="fld-lbl">DUE</span>
+      <div class="seg" id="edDue" role="group" aria-label="기한">
+        <button type="button" data-v="없음">없음</button>
+        <button type="button" data-v="오늘">오늘</button>
+        <button type="button" data-v="내일">내일</button>
+        <button class="on" type="button" data-v="직접 선택">직접 선택</button>
+      </div>
+      <input class="datein" id="edDate" type="date" aria-label="기한 날짜">
+    </div>
+
+    <div class="estep-head">
+      <span class="fld-lbl">STEPS</span>
+      <span class="estep-n"><b id="edStepDone">2</b> / <span id="edStepAll">3</span> 완료</span>
+    </div>
+    <div class="editsteps" id="edSteps"></div>
+    <button class="estepadd" id="edStepAdd" type="button">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      단계 추가
+    </button>
+
+    <div class="sheet-msg" id="edMsg"></div>
+    <div class="sheet-btns">
+      <button class="ghost" id="edClose" type="button">취소</button>
+      <button class="solid" id="edSave" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* =========================================================================
    🧪 연구실 할 일 V2 — 노션 「🧪 연구실 할 일」 ↔ Cloudflare Worker(lab-todo)
@@ -1172,6 +1289,9 @@ body{
 
   var CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M5 12.8 10 17.5 19 7" stroke="#06231A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CAL = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  /* 수정(연필) · 단계 삭제(×) 아이콘 — 삭제 버튼(TRASH)과 같은 굵기 톤 */
+  var PENCIL = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.6 19.4h3.7L18.2 9.5a2.2 2.2 0 0 0 0-3.1l-.6-.6a2.2 2.2 0 0 0-3.1 0L4.6 15.7v3.7Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="m13.2 6.9 3.9 3.9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  var XMARK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
   var SPARK = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M12 3.5l1.7 5.1 5.1 1.7-5.1 1.7L12 17.1l-1.7-5.1-5.1-1.7 5.1-1.7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   var FLASK = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M9.2 3h5.6M10.4 3v5.1L5.6 17.3A2.6 2.6 0 0 0 7.9 21h8.2a2.6 2.6 0 0 0 2.3-3.7L13.6 8.1V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var TRASH = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2A1.8 1.8 0 0 0 9.1 21h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.2 11v5.4M13.8 11v5.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -1311,6 +1431,7 @@ body{
   }
   function pendingWork() {
     if (state.busy) return true;
+    if (editTask || editSaving) return true;   /* 수정 창을 열어 둔 동안은 자동 새로고침을 멈춘다 */
     for (var i = 0; i < state.tasks.length; i++) {
       var t = state.tasks[i];
       if (t.saving || t.deleting || t.addingStep || t.temp) return true;
@@ -1403,6 +1524,7 @@ body{
       state.authFail = false;
       state.syncedAt = Date.now();
       state.loading = false;
+      rebindEdit();
       saveCache();
       render();
     }).catch(function (err) {
@@ -1441,6 +1563,17 @@ body{
       + (t.deleting ? '지우는 중' : (armed ? '확인?' : TRASH)) + '</button>';
   }
 
+  /* 수정 버튼 — 삭제(×) 바로 왼쪽. 단계 줄에서는 data-step 이 붙는다 */
+  function edBtnHTML(t, stepId) {
+    if (t.temp || t.deleting) return '';
+    if (stepId) {
+      return '<button class="ed" type="button" data-ed="1" data-id="' + esc(t.id) + '" data-step="' + esc(stepId) + '"'
+        + ' aria-label="단계 글자 수정">' + PENCIL + '</button>';
+    }
+    return '<button class="ed" type="button" data-ed="1" data-id="' + esc(t.id) + '"'
+      + ' aria-label="' + (kindOf(t) === 'big' ? '큰 업무' : '할 일') + ' 수정">' + PENCIL + '</button>';
+  }
+
   function metaHTML(t, b) {
     var h = '<div class="meta">';
     h += t.due
@@ -1473,6 +1606,7 @@ body{
       + '<div class="t-head"><div class="t-title">' + esc(t.title) + '</div></div>'
       + metaHTML(t, b)
       + '</div>'
+      + edBtnHTML(t)
       + delBtnHTML(t)
       + '</div>';
 
@@ -1504,6 +1638,7 @@ body{
             + (sBusy ? ' disabled' : '') + '>' + CHECK + '</button>'
             + '<span class="step-txt">' + esc(s.text) + '</span>'
             + (s.due ? '<span class="step-due">' + fmtDate(s.due) + '</span>' : '')
+            + edBtnHTML(t, s.id)
             + '</div>';
         });
         h += '</div>';
@@ -1538,6 +1673,7 @@ body{
     }
     h += metaHTML(t, b);
     h += '</div>';
+    h += edBtnHTML(t);
     h += delBtnHTML(t);
     h += '</article>';
     return h;
@@ -2067,6 +2203,7 @@ body{
       state.authFail = false;
       state.syncedAt = Date.now();
       state.loading = false;
+      rebindEdit();
       saveCache();
       render();
       box.className = 'sheet-msg good';
@@ -2082,10 +2219,336 @@ body{
     });
   }
 
+  /* ---------- 할 일 수정 시트 ---------- */
+  var editTask = null;
+  var editSaving = false;
+  var editCap = null;      /* Worker 가 수정 라우트(v2-edit)를 아는지 — null: 아직 모름 */
+
+  /* 수정 라우트가 있는 Worker 인지 확인 — 예전 Worker 에 제목·글자를 보내면
+     완료 체크가 함께 덮어써지므로, 확인되기 전에는 저장하지 않는다. */
+  function checkEditCap() {
+    if (!state.url) return Promise.resolve(false);
+    return fetch(state.url + '/', { method: 'GET' }).then(function (res) {
+      if (!res.ok) return null;
+      return res.json().catch(function () { return null; });
+    }).then(function (d) {
+      editCap = !!(d && (d.editTodo === true || d.version === 'v2-edit'));
+      return editCap;
+    }).catch(function () {
+      return editCap === true;   /* 확인 실패(오프라인) 시에는 이미 확인된 값을 지킨다 */
+    });
+  }
+
+  function editCounts() {
+    var rows = $('edSteps').querySelectorAll('.erow');
+    var done = 0;
+    Array.prototype.forEach.call(rows, function (r) { if (r.classList.contains('done')) done++; });
+    $('edStepAll').textContent = rows.length;
+    $('edStepDone').textContent = done;
+  }
+
+  function stepRowHTML(s, i) {
+    return '<div class="erow' + (s.done ? ' done' : '') + '" data-step="' + esc(s.id) + '">'
+      + '<span class="eno">' + pad2(i + 1) + '</span>'
+      + '<input type="text" value="' + esc(s.text) + '" aria-label="' + (i + 1) + '번째 단계 글자">'
+      + '<button class="sdel" type="button" data-sdel="1" aria-label="이 단계 삭제">' + XMARK + '</button>'
+      + '</div>';
+  }
+
+  function renderEditSteps() {
+    var t = editTask;
+    if (!t) return;
+    $('edSteps').innerHTML = (t.steps || []).map(stepRowHTML).join('')
+      || '<div class="nosteps">아직 단계가 없어요 · 아래에서 추가할 수 있어요</div>';
+    editCounts();
+  }
+
+  function edSeg(id, onChange) {
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button') : null;
+      if (!b) return;
+      Array.prototype.forEach.call(el.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+      if (onChange) onChange(b.dataset.v);
+    });
+  }
+
+  function setEditMsg(text, bad) {
+    var m = $('edMsg');
+    if (!m) return;
+    m.className = 'sheet-msg' + (bad ? ' bad' : (text ? ' good' : ''));
+    m.textContent = text || '';
+  }
+
+  function editDueMode() {
+    var on = $('edDue').querySelector('button.on');
+    return on ? on.dataset.v : '없음';
+  }
+  function editDueValue() {
+    var mode = editDueMode();
+    if (mode === '없음') return '';
+    var today = kstToday();
+    if (mode === '오늘') return today;
+    if (mode === '내일') return addDays(today, 1);
+    var picked = $('edDate') ? $('edDate').value : '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : '';
+  }
+  function editCategoryValue() {
+    var on = $('edCat').querySelector('button.on');
+    var v = on ? on.dataset.v : '기타';
+    return CATS.indexOf(v) >= 0 ? v : '기타';
+  }
+
+  function scrollStepRow(stepId) {
+    if (!stepId) return;
+    var row = $('edSteps').querySelector('.erow[data-step="' + stepId + '"]');
+    if (row && row.scrollIntoView) { try { row.scrollIntoView({ block: 'center' }); } catch (e) {} }
+  }
+
+  function openEdit(id, stepId) {
+    var t = findTask(id);
+    if (!t || t.temp || t.deleting) return;
+
+    var show = function () {
+      if (editCap !== true) {
+        toast('Worker 재배포가 필요해요 · 수정은 새 Worker(v2-edit)에서 동작해요', 'bad');
+        return;
+      }
+      editTask = t;
+      editSaving = false;
+      $('edName').value = t.title;
+      Array.prototype.forEach.call($('edCat').querySelectorAll('button'), function (b) {
+        b.classList.toggle('on', b.dataset.v === t.category);
+      });
+      var today = kstToday(), tomorrow = addDays(today, 1);
+      var mode = !t.due ? '없음' : (t.due === today ? '오늘' : (t.due === tomorrow ? '내일' : '직접 선택'));
+      Array.prototype.forEach.call($('edDue').querySelectorAll('button'), function (b) {
+        b.classList.toggle('on', b.dataset.v === mode);
+      });
+      $('edDate').value = t.due || today;
+      $('edDate').hidden = (mode !== '직접 선택');
+      $('edSave').disabled = false;
+      $('edSave').textContent = '저장';
+      $('edClose').disabled = false;
+      setEditMsg(stepId ? '단계 글자를 바로 고쳐 보세요.' : '');
+      renderEditSteps();
+      $('editBg').hidden = false;
+      scrollStepRow(stepId);
+    };
+
+    if (editCap === true) { show(); return; }
+    /* 아직 모르거나 예전에 확인된 값이면 새로 확인한다 (Worker 재배포 뒤 바로 쓸 수 있게) */
+    checkEditCap().then(show, show);
+  }
+
+  function closeEdit() {
+    var bg = $('editBg');
+    if (bg) bg.hidden = true;
+    editTask = null;
+    editSaving = false;
+    setEditMsg('');
+  }
+
+  /* 목록이 새로 내려와도 열어 둔 수정 창이 같은 할 일을 계속 보게 한다 */
+  function rebindEdit() {
+    if (!editTask || editSaving) return;
+    var same = editTask.id ? findTask(editTask.id) : null;
+    if (same) editTask = same;
+    else closeEdit();
+  }
+
+  edSeg('edCat');
+  edSeg('edDue', function (v) {
+    var d = $('edDate');
+    d.hidden = (v !== '직접 선택');
+    if (!d.hidden && !d.value) d.value = kstToday();
+  });
+
+  $('edSteps').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-sdel]') : null;
+    if (!b) return;
+    var row = b.closest('.erow');
+    if (row) row.parentNode.removeChild(row);
+    Array.prototype.forEach.call($('edSteps').querySelectorAll('.eno'), function (n, i) {
+      n.textContent = pad2(i + 1);
+    });
+    editCounts();
+  });
+
+  $('edStepAdd').addEventListener('click', function () {
+    var box = $('edSteps');
+    var empty = box.querySelector('.nosteps');
+    if (empty) box.innerHTML = '';
+    var i = box.querySelectorAll('.erow').length;
+    var row = document.createElement('div');
+    row.className = 'erow';
+    row.innerHTML = '<span class="eno">' + pad2(i + 1) + '</span>'
+      + '<input type="text" placeholder="새 단계" aria-label="새 단계">'
+      + '<button class="sdel" type="button" data-sdel="1" aria-label="이 단계 삭제">' + XMARK + '</button>';
+    box.appendChild(row);
+    editCounts();
+    try { row.querySelector('input').focus(); } catch (err) {}
+  });
+
+  $('edClose').addEventListener('click', function () { if (!editSaving) closeEdit(); });
+  $('edSave').addEventListener('click', saveEdit);
+  $('editBg').addEventListener('click', function (e) { if (e.target === $('editBg') && !editSaving) closeEdit(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && editTask && !editSaving) closeEdit();
+  });
+
+  /* ---------- 수정 저장 — 바뀐 것만 노션에 반영 ---------- */
+  function saveEdit() {
+    var t = editTask;
+    if (!t || editSaving) return;
+
+    var title = $('edName').value.trim().slice(0, 200);
+    if (!title) {
+      setEditMsg('제목을 비울 수는 없어요.', true);
+      try { $('edName').focus(); } catch (e) {}
+      return;
+    }
+
+    var rows = Array.prototype.slice.call($('edSteps').querySelectorAll('.erow'));
+    for (var i = 0; i < rows.length; i++) {
+      var inp = rows[i].querySelector('input');
+      if (inp && !inp.value.trim()) {
+        setEditMsg((i + 1) + '번째 단계가 비어 있어요 · 글자를 넣거나 ×로 지워 주세요.', true);
+        try { inp.focus(); } catch (e) {}
+        return;
+      }
+    }
+
+    if (editCap !== true) {
+      setEditMsg('Worker 재배포가 필요해요 · 수정은 새 Worker(v2-edit)에서 동작해요.', true);
+      checkEditCap();
+      return;
+    }
+
+    /* 1) 할 일 속성 — 바뀐 필드만 */
+    var patch = {};
+    if (title !== t.title) patch.title = title;
+    var category = editCategoryValue();
+    if (category !== t.category) patch.category = category;
+    var due = editDueValue();
+    if (due !== (t.due || '')) patch.due = due || null;
+
+    /* 2) 단계 — 글자 수정 · 새 단계 · 지운 단계 */
+    var textOps = [], addOps = [], seen = {};
+    rows.forEach(function (row) {
+      var v = row.querySelector('input');
+      var text = v ? v.value.trim().slice(0, 500) : '';
+      var sid = row.getAttribute('data-step') || '';
+      if (sid) {
+        seen[sid] = true;
+        var s = findStep(t, sid);
+        if (!s || s.text !== text) textOps.push({ stepId: sid, text: text, row: row });
+      } else {
+        addOps.push({ text: text, row: row });
+      }
+    });
+    var delOps = (t.steps || []).filter(function (s) { return s.id && !seen[s.id]; })
+      .map(function (s) { return { stepId: s.id, text: s.text }; });
+
+    if (!Object.keys(patch).length && !textOps.length && !addOps.length && !delOps.length) {
+      closeEdit();
+      toast('바뀐 내용이 없어요', null);
+      return;
+    }
+
+    editSaving = true;
+    $('edSave').disabled = true;
+    $('edSave').textContent = '저장 중…';
+    $('edClose').disabled = true;
+    setEditMsg('노션에 저장하는 중…');
+
+    var base = '/todos/' + encodeURIComponent(t.id);
+    var chain = Promise.resolve();
+
+    if (Object.keys(patch).length) {
+      chain = chain.then(function () {
+        return api(base, { method: 'PATCH', body: patch }).then(function (data) {
+          var it = data && data.item ? data.item : null;
+          if (it && typeof it.title === 'string') t.title = it.title || patch.title || t.title;
+          if (it && it.category) t.category = it.category;
+          if (it && Object.prototype.hasOwnProperty.call(it, 'due')) t.due = String(it.due || '').slice(0, 10);
+          else if (Object.prototype.hasOwnProperty.call(patch, 'due')) t.due = String(patch.due || '').slice(0, 10);
+          saveCache();
+        });
+      });
+    }
+
+    textOps.forEach(function (op) {
+      chain = chain.then(function () {
+        return api(base + '/steps/' + encodeURIComponent(op.stepId), { method: 'PATCH', body: { text: op.text } })
+          .then(function (data) {
+            var s = findStep(t, op.stepId);
+            if (s) s.text = (data && typeof data.text === 'string' && data.text) ? data.text : op.text;
+            saveCache();
+          });
+      });
+    });
+
+    addOps.forEach(function (op) {
+      chain = chain.then(function () {
+        return api(base + '/steps', { method: 'POST', body: { text: op.text } }).then(function (data) {
+          var made = data && data.step ? normalizeStep(data.step) : null;
+          if (made && made.id) {
+            t.steps.push(made);
+            if (op.row) op.row.setAttribute('data-step', made.id);
+          } else {
+            t.steps.push({ id: '', text: op.text, done: false, saving: false });
+          }
+          saveCache();
+        });
+      });
+    });
+
+    delOps.forEach(function (op) {
+      chain = chain.then(function () {
+        return api(base + '/steps/' + encodeURIComponent(op.stepId), { method: 'DELETE' }).then(function () {
+          for (var j = 0; j < t.steps.length; j++) {
+            if (t.steps[j].id === op.stepId) { t.steps.splice(j, 1); break; }
+          }
+          saveCache();
+        });
+      });
+    });
+
+    chain.then(function () {
+      editSaving = false;
+      if (addOps.length) state.expanded[t.id] = true;   /* 단계를 새로 넣었으면 펼쳐서 보여 준다 */
+      saveCache();
+      closeEdit();
+      render();
+      toast('수정 내용을 저장했어요 · 노션에도 반영됐어요', 'good');
+    }, function (err) {
+      editSaving = false;
+      var sBtn = $('edSave');
+      if (sBtn) { sBtn.disabled = false; sBtn.textContent = '저장'; }
+      var cBtn = $('edClose');
+      if (cBtn) cBtn.disabled = false;
+      saveCache();
+      render();
+      if (err && err.code === 401) {
+        setEditMsg('비밀키가 만료됐어요 · 설정에서 다시 넣어 주세요.', true);
+        openSettings('비밀키가 만료됐어요. 다시 넣어 주세요.');
+        return;
+      }
+      if (needsRedeploy(err)) { setEditMsg('Worker 재배포가 필요해요 · 저장하지 못한 항목이 남아 있어요.', true); return; }
+      if (err && err.code === 0) { setEditMsg('연결이 끊겨 일부만 저장됐어요 · 한 번 더 저장해 주세요.', true); return; }
+      setEditMsg('저장하지 못한 항목이 있어요 · ' + ((err && err.message) || '잠시 뒤 다시 시도해 주세요'), true);
+    });
+  }
+
   /* ---------- 연결 ---------- */
   var listEl = $('list');
   listEl.addEventListener('click', function (e) {
     var t = e.target;
+
+    var ed = t.closest ? t.closest('[data-ed]') : null;
+    if (ed) { openEdit(ed.getAttribute('data-id'), ed.getAttribute('data-step') || ''); return; }
 
     var del = t.closest ? t.closest('.del') : null;
     if (del) { if (!del.disabled) armOrDelete(del); return; }

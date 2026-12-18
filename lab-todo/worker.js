@@ -20,11 +20,17 @@
      GET   /                          상태 확인 (이름·라우트·잠금 여부)
      GET   /todos                     할 일 목록  → { ok, items:[{id,title,category,source,due,done,doneOn,...,steps:[...]}] }
      POST  /todos                     할 일 추가  { title, category, due, steps? }  → { ok, item }
-     PATCH /todos/:id                 완료 체크/해제  { done:true|false }   → { ok, item }
-                                      (완료일은 완료할 때 오늘 날짜(KST), 해제하면 비웁니다)
+     PATCH /todos/:id                 할 일 수정  { title?, category?, due?, done? } → { ok, item, changes }
+                                      · 보낸 필드만 노션 속성(할 일·카테고리·기한·완료·완료일)에 반영합니다.
+                                      · { done } 만 보내면 예전과 똑같이 완료 체크/해제입니다.
+                                        (완료일은 완료할 때 오늘 날짜(KST), 해제하면 비웁니다)
+                                      · due: null 이나 "" 이면 기한을 비웁니다. title 은 빈 문자열이면 400.
+                                      · 예전 앱이 보내는 { done } 요청과 100% 호환됩니다.
      DELETE /todos/:id                할 일 삭제 (노션 페이지를 휴지통으로)    → { ok, id }
      POST  /todos/:id/steps           단계 추가  { text }  → { ok, step:{ id, text, done:false } }
-     PATCH /todos/:id/steps/:blockId  단계 체크/해제  { done:true|false }  → { ok, id, done }
+     PATCH /todos/:id/steps/:blockId  단계 수정  { text?, done? }  → { ok, id, text, done }
+                                      · text 만 보내면 글자만, done 만 보내면 체크만, 둘 다 보내면 함께 반영합니다.
+                                      · 빈 text 는 400. 예전 앱이 보내는 { done } 요청과 100% 호환됩니다.
      DELETE /todos/:id/steps/:blockId 단계 삭제 (to_do 블록을 휴지통으로)      → { ok, id }
 
    하위 요청 한도
@@ -47,6 +53,8 @@ const MAX_STEP_PAGES = 35;   /* GET /todos 에서 steps 를 조회할 페이지 
 const STEP_CHUNK = 5;        /* 한 번에 병렬로 조회할 페이지 수 */
 const MAX_STEPS = 50;        /* 한 번에 추가/저장하는 단계 수 상한 */
 const MAX_STEP_TEXT = 500;   /* 단계 글자 수 상한 */
+const MAX_TITLE = 200;       /* 할 일 제목 글자 수 상한 */
+const MAX_CATEGORY = 60;     /* 카테고리(select) 이름 상한 */
 
 /* 노션 속성 이름 — DB의 실제 열 이름과 같아야 합니다 */
 const P = {
@@ -84,6 +92,10 @@ function plainText(rich) {
     .map((r) => (r && (r.plain_text || (r.text && r.text.content))) || "")
     .join("")
     .trim();
+}
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj || {}, key);
 }
 
 function isNotionId(v) {
@@ -362,13 +374,76 @@ async function createTodo(env, { title, category, due }) {
   }
 }
 
-/* 완료 체크 / 해제 */
-async function updateDone(env, pageId, done) {
-  const properties = {
-    [P.done]: { checkbox: Boolean(done) },
-    [P.doneOn]: { date: done ? { start: todayKst() } : null },
-  };
+/* 페이지 속성 바꾸기 (완료 체크/해제 · 제목 · 카테고리 · 기한) */
+async function updatePage(env, pageId, properties) {
   return await notionRequest(env, `/pages/${pageId}`, "PATCH", { properties }, NOTION_VERSION);
+}
+
+/* PATCH /todos/:id 본문 → 노션 속성 JSON (보낸 필드만)
+   { done } 만 보내는 예전 앱과 똑같이 동작하도록 done 은 완료일까지 함께 씁니다. */
+function pagePropsFromBody(body, bad) {
+  const b = body || {};
+  const props = {};
+  const changes = [];
+
+  if (hasOwn(b, "title")) {
+    const title = String(b.title == null ? "" : b.title).trim().slice(0, MAX_TITLE);
+    if (!title) { bad.code = "no_title"; bad.error = "할 일 제목을 비울 수는 없어요"; return null; }
+    props[P.title] = { title: [{ type: "text", text: { content: title } }] };
+    changes.push("title");
+  }
+
+  if (hasOwn(b, "category")) {
+    const category = String(b.category == null ? "" : b.category).trim().slice(0, MAX_CATEGORY) || CATEGORY_FALLBACK;
+    props[P.category] = { select: { name: category } };
+    changes.push("category");
+  }
+
+  if (hasOwn(b, "due")) {
+    const due = isoDate(b.due);            /* null·"" 이면 빈 문자열 → 기한 비우기 */
+    props[P.due] = due ? { date: { start: due } } : { date: null };
+    changes.push("due");
+  }
+
+  if (hasOwn(b, "done")) {
+    const done = Boolean(b.done);
+    props[P.done] = { checkbox: done };
+    props[P.doneOn] = { date: done ? { start: todayKst() } : null };
+    changes.push("done");
+  }
+
+  if (!changes.length) {
+    bad.code = "no_fields";
+    bad.error = "바꿀 내용이 없어요 (title·category·due·done 중 하나가 필요해요)";
+    return null;
+  }
+  return { props: props, changes: changes };
+}
+
+/* PATCH /todos/:id/steps/:blockId 본문 → to_do 블록 JSON (보낸 필드만) */
+function toDoFromBody(body, bad) {
+  const b = body || {};
+  const toDo = {};
+  let text = null;
+  let done = null;
+
+  if (hasOwn(b, "text")) {
+    text = cleanStepText(b.text);
+    if (!text) { bad.code = "no_text"; bad.error = "단계 내용을 비울 수는 없어요"; return null; }
+    toDo.rich_text = [{ type: "text", text: { content: text } }];
+  }
+
+  if (hasOwn(b, "done")) {
+    done = Boolean(b.done);
+    toDo.checked = done;
+  }
+
+  if (!Object.keys(toDo).length) {
+    bad.code = "no_fields";
+    bad.error = "바꿀 내용이 없어요 (text·done 중 하나가 필요해요)";
+    return null;
+  }
+  return { toDo: toDo, text: text, done: done };
 }
 
 /* 삭제 — 노션 페이지를 휴지통(아카이브)으로 보낸다.
@@ -404,7 +479,9 @@ export default {
       return json(env, request, {
         ok: true,
         name: "lab-todo",
-        version: "v2",
+        version: "v2-edit",
+        editTodo: true,
+        editStep: true,
         secured: locked,
         dataSourceId: dsIdOf(env),
         routes: [
@@ -498,13 +575,17 @@ export default {
             return json(env, request, { ok: false, code: "bad_id", error: "단계 id가 올바르지 않아요" }, 400, noStore);
           }
 
-          /* 단계 체크 / 해제 */
+          /* 단계 수정 — 글자(text) · 체크(done) 중 보낸 것만 */
           if (method === "PATCH") {
             const parsed = await readJson(request, env);
             if (parsed.error) return parsed.error;
-            const done = Boolean((parsed.body || {}).done);
-            await notionRequest(env, `/blocks/${blockId}`, "PATCH", { to_do: { checked: done } }, NOTION_VERSION);
-            return json(env, request, { ok: true, id: blockId, done }, 200, noStore);
+            const bad = {};
+            const built = toDoFromBody(parsed.body, bad);
+            if (!built) {
+              return json(env, request, { ok: false, code: bad.code, error: bad.error }, 400, noStore);
+            }
+            await notionRequest(env, `/blocks/${blockId}`, "PATCH", { to_do: built.toDo }, NOTION_VERSION);
+            return json(env, request, { ok: true, id: blockId, text: built.text, done: built.done }, 200, noStore);
           }
 
           /* 단계 삭제 (블록을 휴지통으로) */
@@ -530,9 +611,13 @@ export default {
           if (method === "PATCH") {
             const parsed = await readJson(request, env);
             if (parsed.error) return parsed.error;
-            const done = Boolean((parsed.body || {}).done);
-            const page = await updateDone(env, pageId, done);
-            return json(env, request, { ok: true, item: itemOf(page) }, 200, noStore);
+            const bad = {};
+            const built = pagePropsFromBody(parsed.body, bad);
+            if (!built) {
+              return json(env, request, { ok: false, code: bad.code, error: bad.error }, 400, noStore);
+            }
+            const page = await updatePage(env, pageId, built.props);
+            return json(env, request, { ok: true, item: itemOf(page), changes: built.changes }, 200, noStore);
           }
 
           if (method === "DELETE") {
