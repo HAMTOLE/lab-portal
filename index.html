@@ -282,9 +282,9 @@
   .grp-stats .sp{color:#c3ccda}
   .grp-body{border-top:1px solid var(--line2)}
   .grp.closed .grp-body{display:none}
-  .hhead{display:grid;grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 186px;gap:10px;align-items:center;background:#f7f9fd;padding:8px 13px;border-bottom:1px solid var(--line2);font-size:11px;font-weight:800;color:#5a6b84;letter-spacing:.01em}
+  .hhead{display:grid;grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 220px;gap:10px;align-items:center;background:#f7f9fd;padding:8px 13px;border-bottom:1px solid var(--line2);font-size:11px;font-weight:800;color:#5a6b84;letter-spacing:.01em}
   .hhead .ar{text-align:right}
-  .hrow{display:grid;grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 186px;gap:10px;align-items:start;padding:9px 13px;border-bottom:1px solid #f1f4fa;font-size:12px;color:var(--ink2)}
+  .hrow{display:grid;grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 220px;gap:10px;align-items:start;padding:9px 13px;border-bottom:1px solid #f1f4fa;font-size:12px;color:var(--ink2)}
   .hrow:last-child{border-bottom:0}
   .hrow:hover{background:#fbfcff}
   .hrow > div{min-width:0}
@@ -295,7 +295,12 @@
   .c-detail .sub{display:block;color:#8b9ab0;font-size:11px;margin-top:1px}
   .c-amt{grid-column:5;text-align:right;white-space:nowrap;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
   .c-amt .pending{color:var(--orange);font-weight:700;font-size:11.5px}
-  .c-state{grid-column:6;white-space:nowrap}
+  /* 증빙·상태 칸 — 배지(접수 대기 + 세금계산서 매칭 + 미첨부 [+증빙 추가])가 길어져도
+     칸 밖으로 삐져나가 잘리지 않도록 줄바꿈을 허용하고 간격을 gap 으로 준다 */
+  .c-state{grid-column:6;display:flex;flex-wrap:wrap;align-items:center;gap:4px;white-space:normal;max-width:100%}
+  .c-state > *{margin-right:0}
+  .c-state .tag,.c-state .mini{white-space:nowrap}
+  .c-state .mini-group{display:inline-flex;align-items:center;gap:4px}
 
   /* ---------- 연구실별 전체 연구비 매트릭스 ---------- */
   .mx-stack{margin-top:14px}
@@ -565,8 +570,19 @@
 /* ---------- 참여 학생 이메일 칸 ---------- */
 @media (min-width:761px){
   .stu-row{grid-template-columns:80px 72px 58px 150px minmax(0,1fr) auto}
-  /* 상태 칸(배지·버튼)이 186px 에서 4px 넘치던 것을 이메일·반려 안내 기준으로 200px 로 맞춤 */
-  .hhead,.hrow{grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 200px}
+  /* 상태 칸(배지·버튼)이 186px·200px 에서 넘치던 것을 넓이 + 줄바꿈으로 맞춤
+     (접수 대기 + 세금계산서 매칭 + 미첨부 + +증빙 추가 가 카드 밖으로 잘리지 않게)
+     - 넉넉한 화면: 배지가 한 줄에 다 들어가는 320px
+     - 1024 정도: 내용 칸을 지키려고 220px 로 두고 배지는 두 줄로 */
+  .hhead,.hrow{grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 220px}
+}
+@media (min-width:1100px){
+  .hhead,.hrow{grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 320px}
+}
+/* 761~899px 처럼 좁은 데스크톱 창에서는 표가 카드 밖으로 잘리는 대신
+   표 안에서 가로로 스크롤되게 한다 */
+@media (min-width:761px) and (max-width:899px){
+  .grp-body{overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
 .stu-row.stu-head{padding:8px 0}
 .stu-row > input.stu-email{font-size:12px}
@@ -1428,8 +1444,11 @@ function reqRow(r, viewer){
     state += '<span class="tag tag-file" style="cursor:pointer" data-action="preview-receipt" data-id="' + esc(r.id) + '">증빙'
       + (recs.length > 1 ? ' ' + recs.length + '개' : ' 첨부') + '</span>';
     if(canEditReceipt){
-      state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="add" title="증빙을 더 첨부합니다">+추가</button>'
-        + '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="replace" title="정산 완료 전까지 증빙 파일을 바꿀 수 있습니다">교체</button>';
+      /* 두 버튼은 한 묶음으로 두어 줄바꿈될 때 따로 떨어지지 않게 한다 */
+      state += '<span class="mini-group">'
+        + '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="add" title="증빙을 더 첨부합니다">+추가</button>'
+        + '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="replace" title="정산 완료 전까지 증빙 파일을 바꿀 수 있습니다">교체</button>'
+        + '</span>';
     }
   } else {
     state += '<span class="tag tag-missing">' + (isTravel ? (canEditReceipt ? '증빙 대기' : '증빙 없음') : '미첨부') + '</span>';
