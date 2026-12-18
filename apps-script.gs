@@ -5,6 +5,7 @@
  *   1) 포털(Cloudflare Worker)에서 넘어온 신청·증빙을 지메일로 첨부 발송
  *   2) 노션 「✅ 은비 오늘 할 일」 DB 에 확인용 행 자동 추가
  *   3) 포털에서 신청을 삭제하면(action: 'delete') 그 신청으로 만든 노션 행도 휴지통으로
+ *   4) 관리자가 청구를 반려하면(type: 'reject') 학생(연구자) 이메일로 반려 사유 안내 메일 발송
  *
  * 설정 (Apps Script 편집기 > 프로젝트 설정 > 스크립트 속성)
  *   MAIL_TO        : mynamebiya@gmail.com            (기본값 내장)
@@ -49,6 +50,11 @@ function doPost(e) {
     // 포털에서 신청을 삭제하면 그 신청으로 만든 노션 할 일도 같이 지운다 (아카이브)
     if (String(body.action || '') === 'delete') {
       return jsonOut(deleteNotionPages_(body));
+    }
+
+    // 관리자가 청구를 반려하면 학생(연구자)에게 반려 사유 메일을 보낸다 (노션 할 일은 만들지 않는다)
+    if (String(body.type || '') === 'reject' || String(body.action || '') === 'reject') {
+      return jsonOut(sendRejectMail_(body));
     }
 
     var type = body.type || 'submit';
@@ -199,6 +205,107 @@ function sendMail_(type, req, stu, proj, mailTo, replaced) {
   if (skipped) body += '\n\n(증빙 ' + skipped + '개는 용량 또는 변환 문제로 메일에 첨부하지 못했습니다. 포털에서 확인하세요.)';
   GmailApp.sendEmail(mailTo, subject, body, options);
   return 'sent';
+}
+
+/* ---------------------- 청구 반려 사유 메일 ---------------------- */
+// Worker 의 /api/admin/settle(action: 'reject') 가 넘겨준 값을 받아
+// 받는 사람을 연구자(학생) 이메일로 바꿔 안내 메일을 보낸다.
+function isValidEmail_(v) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
+}
+
+function rejectFields_(body) {
+  var b = body || {};
+  var req = b.request || {};
+  var stu = b.student || {};
+  var proj = b.project || {};
+  var isTravel = String(b.requestType || req.type || '') === 'travel';
+  return {
+    to: String(b.email || b.to || stu.email || '').trim(),
+    name: String(b.studentName || stu.name || req.studentName || '학생').trim(),
+    projectName: String(b.projectName || proj.name || '').trim(),
+    projectNumber: String(b.projectNumber || proj.number || '').trim(),
+    projectAgency: String(b.projectAgency || proj.agency || '').trim(),
+    isTravel: isTravel,
+    claimType: String(b.claimType || req.claimType || (isTravel ? '출장비' : '')).trim(),
+    category: String(b.category || req.category || '').trim(),
+    item: String(b.item || req.item || '').trim(),
+    travelType: String(b.travelType || req.travelType || '').trim(),
+    place: String(b.place || req.place || '').trim(),
+    purpose: String(b.purpose || req.purpose || '').trim(),
+    startDate: String(b.startDate || req.startDate || '').trim(),
+    endDate: String(b.endDate || req.endDate || '').trim(),
+    note: String(b.note || req.note || '').trim(),
+    amount: (b.amount !== undefined) ? b.amount : req.amount,
+    reason: String(b.reason || '').trim(),
+    date: String(b.requestDate || req.date || '').trim()
+  };
+}
+
+function rejectSubject_(f) {
+  var head = '[연구비 청구 반려] ' + f.name;
+  if (f.isTravel) return head + ' — ' + (f.travelType ? '[' + f.travelType + '] ' : '') + (f.place || '출장비 신청');
+  var tail = f.item || f.category || f.projectName || '청구';
+  if (f.item && f.category) tail = f.category + ' · ' + f.item;
+  return head + ' — ' + tail.slice(0, 70);
+}
+
+function rejectBody_(f, portal) {
+  var L = [];
+  L.push('안녕하세요, ' + f.name + ' 님.');
+  L.push('');
+  L.push('연구비 청구가 반려되었습니다. 아래 내용을 확인하신 뒤 보완해서 다시 신청해 주세요.');
+  L.push('');
+  L.push('■ 구분: ' + (f.isTravel ? '출장비 신청' : ((f.claimType ? f.claimType + ' 청구' : '청구'))));
+  if (f.projectName) {
+    var pinfo = f.projectName;
+    if (f.projectNumber) pinfo += ' (' + f.projectNumber + ')';
+    if (f.projectAgency) pinfo += ' / ' + f.projectAgency;
+    L.push('■ 과제: ' + pinfo);
+  }
+  if (f.category) L.push('■ 세목: ' + f.category);
+  if (f.isTravel) {
+    L.push('■ 출장 종류: ' + (f.travelType || '—'));
+    L.push('■ 출장 기간: ' + ((f.startDate || f.endDate) ? ((f.startDate || '') + ' ~ ' + (f.endDate || '')) : '일정 미정'));
+    L.push('■ 출장 장소: ' + (f.place || '—'));
+    if (f.purpose) L.push('■ 출장 목적: ' + f.purpose);
+    if (f.note) L.push('■ 기타: ' + f.note);
+    L.push('■ 금액: ' + (f.amount === null || f.amount === undefined || f.amount === '' ? '미정 (다녀온 뒤 정산)' : won_(f.amount)));
+  } else {
+    L.push('■ 내용: ' + (f.item || '—'));
+    L.push('■ 금액: ' + won_(f.amount));
+  }
+  if (f.date) L.push('■ 접수일: ' + f.date);
+  L.push('');
+  L.push('■ 반려 사유');
+  L.push(f.reason || '(사유가 입력되지 않았습니다. 포털에서 확인해 주세요.)');
+  L.push('');
+  L.push('※ 같은 내용을 보완해 포털에서 다시 신청할 수 있습니다.');
+  if (portal) L.push('포털: ' + portal);
+  L.push('');
+  L.push('— 연구실 연구비·증빙 통합 포털 자동 발송');
+  return L.join('\n');
+}
+
+function sendRejectMail_(body) {
+  var out = { ok: true, mail: 'skipped', notion: 'skipped', reason: '' };
+  try {
+    var f = rejectFields_(body);
+    if (!f.to) { out.reason = '받는 사람 이메일이 없습니다'; return out; }
+    if (!isValidEmail_(f.to)) { out.reason = '받는 사람 이메일 형식이 올바르지 않습니다: ' + f.to; return out; }
+    var portal = p_('PORTAL_URL', 'https://hamtole.github.io/lab-portal/');
+    var subject = rejectSubject_(f);
+    var msg = rejectBody_(f, portal);
+    GmailApp.sendEmail(f.to, subject, msg, { name: '연구실 연구비 포털' });
+    out.mail = 'sent';
+    out.to = f.to;
+    out.subject = subject;
+    return out;
+  } catch (err) {
+    out.mail = 'failed';
+    out.reason = 'mail: ' + err;
+    return out;
+  }
 }
 
 /* ---------------------------- 노션 연동 ---------------------------- */

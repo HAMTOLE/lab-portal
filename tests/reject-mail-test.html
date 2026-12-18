@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<!-- 청구 반려 사유 · 학생 이메일 · 반려 사유 메일 발송 점검.
+     KV·Notion API·Gmail 을 메모리로 흉내내고 worker.js 와 apps-script.gs 를 그대로 실행한다. -->
+<meta charset="utf-8" />
+<title>청구 반려 · 학생 메일 발송 점검</title>
+<style>body{font-family:ui-monospace,monospace;font-size:12px;padding:14px}pre{white-space:pre-wrap}.fail{color:#b00}</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const log = [];
+const ok = (name, cond, extra) => {
+  log.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : ''));
+  document.getElementById('out').textContent = log.join('\n');
+  return !!cond;
+};
+
+/* ------------------------- Apps Script 흉내 ------------------------- */
+const props = {
+  NOTION_TOKEN: 'secret_test',
+  NOTION_DS_ID: 'ds-1',
+  MAIL_TO: 'mynamebiya@gmail.com',
+  PORTAL_URL: 'https://hamtole.github.io/lab-portal/'
+};
+const notionCalls = [];
+const mails = [];
+let notionResponder = () => ({ code: 200, json: { id: 'pg-default', in_trash: true } });
+
+const UrlFetchApp = {
+  fetch(url, opts) {
+    const method = String((opts && opts.method) || 'get').toUpperCase();
+    let body = null;
+    try { body = opts && opts.payload ? JSON.parse(opts.payload) : null; } catch (e) { body = opts && opts.payload; }
+    notionCalls.push({ url, method, body });
+    const r = notionResponder(url, body) || { code: 200, json: {} };
+    return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.json === undefined ? {} : r.json) };
+  }
+};
+const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) };
+const ContentService = {
+  MimeType: { JSON: 'application/json' },
+  createTextOutput(text) {
+    const o = { _t: text, setMimeType() { return o; }, getContentText() { return o._t; } };
+    return o;
+  }
+};
+const Utilities = {
+  base64Decode: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+  newBlob: (b, m, n) => ({ b, m, n }),
+  formatDate: () => '2026-12-18'
+};
+const GmailApp = { sendEmail: (to, subj, body, opts) => { mails.push({ to, subj, body, opts }); } };
+
+const gasSrc = await (await fetch('../apps-script.gs')).text();
+const gas = new Function(
+  'PropertiesService', 'ContentService', 'UrlFetchApp', 'Utilities', 'GmailApp',
+  gasSrc + '\nreturn { doPost: doPost, doGet: doGet };'
+)(PropertiesService, ContentService, UrlFetchApp, Utilities, GmailApp);
+const gasCall = (payload) => JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(payload) } }).getContentText());
+
+/* worker.js 는 global fetch 로 Apps Script 를 부른다 → 그 주소만 가로채 GAS 흉내로 넘긴다 */
+const realFetch = window.fetch.bind(window);
+const gasBodies = [];
+window.fetch = async (url, opts) => {
+  if (String(url) === 'https://gas.test/exec') {
+    const body = JSON.parse(opts.body);
+    gasBodies.push(body);
+    const data = gasCall(body);
+    return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  return realFetch(url, opts);
+};
+
+/* ------------------------- Worker 흉내 ------------------------- */
+const worker = (await import('../worker.js')).default;
+const store = new Map();
+const env = {
+  LAB_PORTAL_KV: {
+    get: async (k) => (store.has(k) ? store.get(k) : null),
+    put: async (k, v) => { store.set(k, v); }
+  },
+  GAS_WEBHOOK_URL: 'https://gas.test/exec',
+  WEBHOOK_SECRET: ''
+};
+const call = async (path, body) => {
+  const res = await worker.fetch(new Request('https://x.workers.dev' + path, {
+    method: body !== undefined ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  }), env);
+  return { status: res.status, data: await res.json() };
+};
+
+const seed = {
+  version: 3,
+  config: { adminPin: '0000', mailTo: 'mynamebiya@gmail.com', regUrl: '' },
+  labs: [{ id: 'SMPL', name: 'SMPL' }, { id: 'AEML', name: 'AEML' }],
+  projects: [
+    { id: 'p2', name: '고에너지 엑스선 현미경 분석 고도화', lab: 'SMPL', agency: 'NRF', number: 'N-2026-1', start: '2026-03-01', end: '2027-02-28',
+      budgets: [{ category: '연구재료비', planned: 1000000, prior: 0 }, { category: '연구활동비', planned: 1000000, prior: 0 }] }
+  ],
+  students: [
+    { id: 's1', name: '김예슬', lab: 'SMPL', pin: '1234', email: 'yeseul@skku.edu', projects: ['p2'] },
+    { id: 's2', name: '오건', lab: 'SMPL', pin: '5678', projects: ['p2'] }
+  ],
+  requests: [
+    { id: 'r1', date: '2026-12-17', studentId: 's1', studentName: '김예슬', projectId: 'p2', type: 'claim', claimType: '재료비',
+      category: '연구재료비', item: 'X선 검출기용 베릴륨 창 2EA', amount: 418000, status: '대기', reason: null },
+    { id: 'r2', date: '2026-12-16', studentId: 's2', studentName: '오건', projectId: 'p2', type: 'travel', category: '연구활동비',
+      travelType: '국내출장', place: '부산 BEXCO', purpose: '학회 참석 및 포스터 발표', startDate: '2026-12-21', endDate: '2026-12-22',
+      amount: null, status: '대기', reason: null },
+    { id: 'r3', date: '2026-12-15', studentId: 's1', studentName: '김예슬', projectId: 'p2', type: 'claim', claimType: '분석료',
+      category: '연구활동비', item: 'SEM 영상분석', amount: 349800, status: '대기', reason: null },
+    { id: 'r4', date: '2026-12-14', studentId: 's1', studentName: '김예슬', projectId: 'p2', type: 'claim', claimType: '재료비',
+      category: '연구재료비', item: '표준시료', amount: 120000, status: '대기', reason: null }
+  ],
+  taxInvoices: []
+};
+
+let r = await call('/api/state', { adminPin: '0000', state: seed });
+ok('상태 씨앗 저장', r.status === 200 && r.data.ok === true, r.status);
+
+/* 0) /health 버전·기능 표시 */
+r = await call('/health');
+ok('/health 에 version·features(reject-mail) 표시',
+  r.status === 200 && r.data.version === '2026-12-18-reject-mail' && Array.isArray(r.data.features) && r.data.features.includes('reject-mail'), r.data);
+
+/* 1) students[].email 보존 — 저장·조회에서 그대로 남는다 */
+r = await call('/api/state');
+let stu1 = (r.data.state.students || []).find(s => s.id === 's1') || {};
+ok('GET /api/state — students[].email 보존', stu1.email === 'yeseul@skku.edu', stu1.email);
+const edited = JSON.parse(JSON.stringify(r.data.state));
+edited.students.find(s => s.id === 's2').email = 'geon.oh@skku.edu';
+r = await call('/api/state', { adminPin: '0000', state: edited });
+ok('POST /api/state — 학생 이메일 수정 저장 유지',
+  ((r.data.state.students || []).find(s => s.id === 's2') || {}).email === 'geon.oh@skku.edu',
+  (r.data.state.students || []).map(s => [s.id, s.email]));
+const edited2 = JSON.parse(JSON.stringify(r.data.state));
+edited2.students.find(s => s.id === 's2').email = '';
+r = await call('/api/state', { adminPin: '0000', state: edited2 });
+ok('POST /api/state — 학생 이메일 빈 값 저장 유지',
+  ((r.data.state.students || []).find(s => s.id === 's2') || {}).email === '', (r.data.state.students || []).find(s => s.id === 's2'));
+
+/* 2) 반려 + 사유 저장 + 학생 이메일 발송 */
+mails.length = 0; notionCalls.length = 0; gasBodies.length = 0;
+const REASON = '증빙서류가 누락되었습니다. 거래명세서를 첨부해 다시 신청해 주세요.';
+r = await call('/api/admin/settle', {
+  adminPin: '0000', requestId: 'r1', action: 'reject',
+  reason: REASON, email: 'yeseul@skku.edu', sendMail: true
+});
+let req1 = ((r.data.state || {}).requests || []).find(x => x.id === 'r1') || {};
+ok('반려 요청 성공(200)', r.status === 200 && r.data.ok === true, r.status);
+ok('신청 건 status=반려 · reason 저장', req1.status === '반려' && req1.reason === REASON, [req1.status, req1.reason]);
+ok('rejectMailTo·rejectMailAt·rejectMail 기록', req1.rejectMailTo === 'yeseul@skku.edu' && !!req1.rejectMailAt && req1.rejectMail === 'sent', [req1.rejectMailTo, req1.rejectMailAt, req1.rejectMail]);
+ok('응답 delivery.mail = sent · to = 학생 이메일', r.data.delivery && r.data.delivery.mail === 'sent' && r.data.delivery.to === 'yeseul@skku.edu', r.data.delivery);
+const gb1 = gasBodies[0] || {};
+ok('Apps Script 웹훅 페이로드 — type/action reject · email · studentName · projectName · item · amount · reason',
+  gb1.type === 'reject' && gb1.action === 'reject' && gb1.email === 'yeseul@skku.edu' &&
+  gb1.studentName === '김예슬' && gb1.projectName === '고에너지 엑스선 현미경 분석 고도화' &&
+  gb1.item === 'X선 검출기용 베릴륨 창 2EA' && gb1.amount === 418000 && gb1.reason === REASON,
+  { type: gb1.type, action: gb1.action, email: gb1.email, studentName: gb1.studentName, projectName: gb1.projectName, item: gb1.item, amount: gb1.amount, reason: gb1.reason });
+const m1 = mails[0] || {};
+ok('지메일 1통 — 받는 사람이 학생 이메일(yeseul@skku.edu)', mails.length === 1 && m1.to === 'yeseul@skku.edu', mails.map(x => x.to));
+ok('메일 제목 [연구비 청구 반려] + 학생명', /^\[연구비 청구 반려\] 김예슬/.test(m1.subj || ''), m1.subj);
+ok('메일 본문 — 반려 사유·과제·품목·금액·포털 링크 포함',
+  (m1.body || '').includes(REASON) && (m1.body || '').includes('고에너지 엑스선 현미경 분석 고도화 (N-2026-1) / NRF') &&
+  (m1.body || '').includes('X선 검출기용 베릴륨 창 2EA') && (m1.body || '').includes('418,000원') &&
+  (m1.body || '').includes('https://hamtole.github.io/lab-portal/') && (m1.body || '').includes('안녕하세요, 김예슬 님.'),
+  m1.body);
+ok('반려 메일에는 첨부 없음 · 이름 "연구실 연구비 포털"', !(m1.opts && m1.opts.attachments) && m1.opts && m1.opts.name === '연구실 연구비 포털', m1.opts);
+ok('반려로는 노션 할 일을 만들지 않음', notionCalls.length === 0, notionCalls.length);
+
+/* 3) 같은 날 다시 — sendMail: false 면 메일 발송하지 않음 */
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+r = await call('/api/admin/settle', {
+  adminPin: '0000', requestId: 'r3', action: 'reject',
+  reason: '금액이 신청 내용과 달라 보완이 필요합니다.', email: 'yeseul@skku.edu', sendMail: false
+});
+req1 = ((r.data.state || {}).requests || []).find(x => x.id === 'r3') || {};
+ok('sendMail:false — 반려·사유 저장은 되고 메일은 안 감',
+  r.status === 200 && req1.status === '반려' && req1.reason === '금액이 신청 내용과 달라 보완이 필요합니다.' && mails.length === 0 && gasBodies.length === 0 && r.data.delivery === null,
+  [req1.status, req1.reason, mails.length, gasBodies.length, r.data.delivery]);
+ok('sendMail:false — rejectMailTo 비움', req1.rejectMailTo === '', req1.rejectMailTo);
+
+/* 4) 이메일이 비어 있거나 잘못되면 메일을 보내지 않는다 */
+mails.length = 0; gasBodies.length = 0;
+r = await call('/api/admin/settle', {
+  adminPin: '0000', requestId: 'r4', action: 'reject', reason: '사유 테스트', email: '', sendMail: true
+});
+req1 = ((r.data.state || {}).requests || []).find(x => x.id === 'r4') || {};
+ok('email 없음(빈 값) — 반려는 되고 웹훅 호출 없음', r.status === 200 && req1.status === '반려' && mails.length === 0 && gasBodies.length === 0, [req1.status, mails.length, gasBodies.length]);
+r = await call('/api/admin/settle', {
+  adminPin: '0000', requestId: 'r4', action: 'reject', reason: '사유 테스트', email: 'not-an-email', sendMail: true
+});
+ok('email 형식 오류 — 웹훅 호출 없음', r.status === 200 && mails.length === 0 && gasBodies.length === 0, [mails.length, gasBodies.length]);
+
+/* 5) 예전 호출 호환 — reason·email·sendMail 없이 action:'reject' 만 */
+mails.length = 0; gasBodies.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r4', action: 'reject' });
+req1 = ((r.data.state || {}).requests || []).find(x => x.id === 'r4') || {};
+ok('예전 reject 단독 호출 호환 — 200 · 반려 · 메일 없음', r.status === 200 && req1.status === '반려' && mails.length === 0 && gasBodies.length === 0, [r.status, req1.status, mails.length, gasBodies.length]);
+ok('예전 호출 — 기존 reason 은 지우지 않음', req1.reason === '사유 테스트', req1.reason);
+ok('예전 호출 응답에도 state 포함', !!(r.data.state && r.data.state.projects), Object.keys(r.data));
+
+/* 6) 출장 반려 — 금액 미정 안내 · 출장 정보 본문 */
+mails.length = 0; gasBodies.length = 0;
+r = await call('/api/admin/settle', {
+  adminPin: '0000', requestId: 'r2', action: 'reject',
+  reason: '출장 목적 확인 서류가 필요합니다.', email: 'geon.oh@skku.edu', sendMail: true
+});
+const gb2 = gasBodies[0] || {};
+const m2 = mails[0] || {};
+ok('출장 반려 — 웹훅 요청타입 travel · item=출장지 · amount null',
+  gb2.requestType === 'travel' && gb2.item === '부산 BEXCO' && gb2.amount === null && gb2.travelType === '국내출장' && gb2.email === 'geon.oh@skku.edu',
+  { requestType: gb2.requestType, item: gb2.item, amount: gb2.amount, travelType: gb2.travelType });
+ok('출장 반려 메일 — 출장비 신청·기간·장소·목적·금액 미정·사유',
+  m2.to === 'geon.oh@skku.edu' && /^\[연구비 청구 반려\] 오건/.test(m2.subj || '') &&
+  (m2.body || '').includes('■ 구분: 출장비 신청') && (m2.body || '').includes('2026-12-21 ~ 2026-12-22') &&
+  (m2.body || '').includes('부산 BEXCO') && (m2.body || '').includes('학회 참석 및 포스터 발표') &&
+  (m2.body || '').includes('미정 (다녀온 뒤 정산)') && (m2.body || '').includes('출장 목적 확인 서류가 필요합니다.'),
+  m2.body);
+
+/* 7) 기존 approve 흐름은 그대로 — 승인 시 기존 정산 메일(mailTo) · 노션 행 */
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+notionResponder = (url, body) => (url === 'https://api.notion.com/v1/pages' && body)
+  ? { code: 200, json: { id: 'pg-approve' } } : { code: 200, json: { in_trash: true } };
+r = await call('/api/submit', {
+  studentId: 's1', pin: '1234',
+  request: { id: 'r5', projectId: 'p2', type: 'claim', claimType: '재료비', category: '연구재료비', item: '시약', amount: 50000, date: '2026-12-18', receipts: [], receipt: null }
+});
+ok('기존 접수 흐름 정상 (200)', r.status === 200 && r.data.ok === true, r.status);
+ok('접수 메일은 기존처럼 관리자 메일(mailTo)로', mails.length === 1 && mails[0].to === 'mynamebiya@gmail.com' && /^\[연구비 청구\]/.test(mails[0].subj || ''), mails[0] && [mails[0].to, mails[0].subj]);
+ok('접수 시 노션 할 일 기존대로 생성', notionCalls.some(c => c.url === 'https://api.notion.com/v1/pages' && c.method === 'POST'), notionCalls.length);
+mails.length = 0; gasBodies.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r5', action: 'approve' });
+ok('기존 approve 흐름 정상 (메일 mailTo · 노션 추가)', r.status === 200 && mails.length === 1 && mails[0].to === 'mynamebiya@gmail.com' && /^\[연구비 정산\]/.test(mails[0].subj || ''), [r.status, mails.map(m => [m.to, m.subj])]);
+
+/* 8) 기존 삭제 흐름 그대로 */
+mails.length = 0; gasBodies.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r5', action: 'delete' });
+ok('기존 delete 흐름 정상 — 노션 아카이브 호출', r.status === 200 && gasBodies.length === 1 && gasBodies[0].action === 'delete' && gasBodies[0].notionPageIds.includes('pg-approve'), gasBodies[0] && gasBodies[0].action);
+
+/* 9) apps-script.gs 직접 단위 확인 */
+mails.length = 0; notionCalls.length = 0;
+let gout = gasCall({ type: 'reject', email: 'direct@skku.edu', studentName: '직접학생', projectName: '테스트 과제', item: '품목', amount: 1000, reason: '사유 직접' });
+ok('GAS 직접 호출(type:reject) — mail sent · 학생에게 발송', gout.ok === true && gout.mail === 'sent' && mails.length === 1 && mails[0].to === 'direct@skku.edu', gout);
+ok('GAS 직접 호출 — 노션 호출 없음', notionCalls.length === 0, notionCalls.length);
+mails.length = 0;
+gout = gasCall({ action: 'reject', to: 'action@skku.edu', email: '', reason: '사유 action', request: { item: '요청품목', amount: 2200, category: '연구재료비', claimType: '재료비' }, student: { name: '액션학생' } });
+ok('GAS 직접 호출(action:reject + to) — 발송 · 요청 객체에서 값 보충', gout.ok === true && gout.mail === 'sent' && mails.length === 1 && mails[0].to === 'action@skku.edu' && (mails[0].body || '').includes('요청품목') && (mails[0].body || '').includes('2,200원'), [gout, mails[0] && mails[0].to]);
+mails.length = 0;
+gout = gasCall({ type: 'reject', email: 'no-email-format', reason: 'x' });
+ok('GAS 직접 호출 — 이메일 형식 오류면 skipped', gout.ok === true && gout.mail === 'skipped' && mails.length === 0, gout);
+mails.length = 0;
+gout = gasCall({ type: 'reject', reason: 'x' });
+ok('GAS 직접 호출 — 이메일 없으면 skipped', gout.ok === true && gout.mail === 'skipped' && mails.length === 0, gout);
+
+/* 10) GAS — 기존 submit 웹훅은 그대로 (관리자 메일 + 노션 행) */
+mails.length = 0; notionCalls.length = 0;
+notionResponder = () => ({ code: 200, json: { id: 'pg-submit' } });
+gout = gasCall({ type: 'submit', request: { item: '기존 품목', amount: 9900, category: '연구재료비', claimType: '재료비', date: '2026-12-18' }, student: { name: '기존학생', lab: 'SMPL', labName: 'SMPL' }, project: { name: '기존 과제' } });
+ok('GAS 기존 submit — 관리자 메일·노션 행 그대로', gout.ok === true && gout.mail === 'sent' && mails.length === 1 && mails[0].to === 'mynamebiya@gmail.com' && gout.notion === 'created', [gout, mails[0] && mails[0].to]);
+
+const passed = log.filter(x => x.startsWith('PASS')).length;
+const failed = log.filter(x => x.startsWith('FAIL')).length;
+document.getElementById('out').textContent = 'RESULT ' + passed + ' passed, ' + failed + ' failed\n\n' + log.join('\n');
+window.__done = true;
+window.__fail = failed;
+</script>
+</body>
+</html>

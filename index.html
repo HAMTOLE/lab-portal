@@ -518,6 +518,76 @@
   .claim-grid{grid-template-columns:1.25fr .75fr;gap:10px 12px}
   .claim-card .btn-block{margin-top:10px !important}
 }
+
+/* =====================================================================
+   반려 사유 입력 · 연구자 메일 발송 추가 스타일 (2026-12-18)
+   ===================================================================== */
+.btn-danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn-danger:hover{background:#b91c1c;border-color:#b91c1c}
+
+/* ---------- 반려 사유 입력 모달 ---------- */
+.modal-card.reject-modal{max-width:560px;max-height:calc(100vh - 36px);overflow-y:auto;padding:20px 22px;-webkit-overflow-scrolling:touch}
+.rej-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.rej-head h3{font-size:16.5px;font-weight:800;letter-spacing:-.01em;margin:0}
+.rej-head p{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.5;word-break:keep-all}
+.rej-x{flex:0 0 auto;border:0;background:transparent;color:#8b9ab0;font-size:22px;line-height:1;width:30px;height:30px;border-radius:8px;cursor:pointer;font-family:inherit}
+.rej-x:hover{background:#eef2f8;color:var(--ink2)}
+.rej-summary{border:1px solid var(--line);background:#fbfcfe;border-radius:11px;padding:11px 13px;margin-bottom:13px}
+.rej-summary .rej-who{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.rej-summary .rej-who .who{font-weight:800;color:var(--ink);font-size:13.5px}
+.rej-summary .rej-lines{display:grid;gap:3px;font-size:12px;color:var(--ink2);line-height:1.5}
+.rej-summary .rej-lines .k{display:inline-block;min-width:30px;color:var(--muted);font-weight:700;font-size:11px;margin-right:6px}
+.rej-summary .rej-lines .amt b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.rej-summary .rej-item{word-break:keep-all;overflow-wrap:anywhere}
+.rej-section{margin-bottom:13px}
+.rej-section > label,.rej-label{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin-bottom:6px}
+.rej-to{display:flex;align-items:center;gap:8px}
+.rej-to input{flex:1;min-width:0;border:1px solid var(--line);background:#fbfcfe;border-radius:9px;padding:10px 11px;font-size:13.5px;color:var(--ink);font-family:inherit}
+.rej-to input:focus{outline:none;border-color:#9dbcf3;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+.rej-to input.missing{background:#fff8ef;border-color:var(--orange-line)}
+.rej-to input:disabled{background:#f1f4fa;color:#93a1b6}
+.rej-email-note{display:flex;align-items:flex-start;gap:6px;font-size:11.5px;color:var(--muted);line-height:1.5;margin:6px 0 0;word-break:keep-all}
+.rej-email-note.warn{color:#9a5308;font-weight:650}
+.rej-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rej-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;color:var(--ink2);cursor:pointer;font-family:inherit;line-height:1.25;word-break:keep-all}
+.rej-chip:hover{background:#f7f9fd;border-color:#d3dbea}
+.rej-chip.active{background:var(--red-soft);border-color:#f7cdc9;color:#b91c1c}
+.rej-reason{width:100%;border:1px solid var(--line);background:#fbfcfe;border-radius:9px;padding:10px 11px;font-size:13px;line-height:1.55;color:var(--ink);font-family:inherit;resize:vertical;min-height:78px}
+.rej-reason:focus{outline:none;border-color:#9dbcf3;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+.rej-reason::placeholder{color:#9aa8bc}
+.rej-mailcheck{display:flex;align-items:center;gap:8px;background:var(--blue-soft);border:1px solid #d3e0fb;border-radius:9px;padding:9px 11px;font-size:12.5px;font-weight:700;color:#1e3a78;cursor:pointer;margin-bottom:15px;word-break:keep-all}
+.rej-mailcheck input{width:15px;height:15px;min-width:15px;margin:0;accent-color:var(--blue);flex:0 0 auto}
+.rej-mailcheck .to{font-weight:600;color:#51678d;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rej-foot{display:flex;justify-content:flex-end;gap:8px}
+.rej-foot .btn{padding:10px 18px}
+.rej-foot .btn-danger{min-width:112px;font-weight:800}
+
+/* ---------- 참여 학생 이메일 칸 ---------- */
+@media (min-width:761px){
+  .stu-row{grid-template-columns:80px 72px 58px 150px minmax(0,1fr) auto}
+  /* 상태 칸(배지·버튼)이 186px 에서 4px 넘치던 것을 이메일·반려 안내 기준으로 200px 로 맞춤 */
+  .hhead,.hrow{grid-template-columns:56px 120px 92px minmax(150px,1fr) 100px 200px}
+}
+.stu-row.stu-head{padding:8px 0}
+.stu-row > input.stu-email{font-size:12px}
+.stu-row > input.stu-email.blank{background:#fff8ef;border-color:var(--orange-line)}
+.stu-row > input.stu-email::placeholder{color:#a6b2c4;font-weight:600}
+@media (max-width:760px){
+  .stu-row.stu-head{display:none}
+  .stu-row .stu-email{grid-column:1/-1}
+}
+
+/* ---------- 학생 화면 반려 사유 안내 줄 ---------- */
+.reject-note{grid-column:1/-1;display:flex;align-items:flex-start;gap:6px;background:var(--red-soft);border:1px solid #f7cdc9;border-left:3px solid var(--red);border-radius:8px;padding:7px 10px;margin-top:5px;font-size:12px;line-height:1.5;color:#9b1c1c;font-weight:600;word-break:keep-all;overflow-wrap:anywhere}
+.reject-note .rj-k{flex:0 0 auto;font-weight:800;color:#b91c1c}
+
+@media (max-width:760px){
+  .modal-card.reject-modal{padding:16px 15px 15px;border-radius:14px;max-height:calc(100vh - 24px)}
+  .rej-head h3{font-size:15.5px}
+  .rej-foot .btn{flex:1}
+  .rej-mailcheck{flex-wrap:wrap}
+  .rej-mailcheck .to{flex:1 1 100%;padding-left:23px}
+}
 </style>
 </head>
 <body>
@@ -666,6 +736,7 @@ let ui = {
   taxAmount: '',
   taxMemo: '',
   taxArmed: null,            // {id, at} 세금계산서 삭제 두 번 누르기 확인
+  reject: null,              // {id} 반려 사유 입력 모달이 열려 있는 신청 건
   backendMsg: ''
 };
 let busy = false;
@@ -970,6 +1041,7 @@ function openModal(html){
 function closeModal(){
   const m = document.getElementById('modal');
   m.hidden = true; m.innerHTML = '';
+  ui.reject = null;
 }
 
 /* ============================== 렌더 ============================== */
@@ -1364,6 +1436,12 @@ function reqRow(r, viewer){
     if(canEditReceipt) state += '<button class="mini" data-action="add-receipt" data-id="' + esc(r.id) + '" data-mode="add">+증빙 추가</button>';
   }
 
+  /* 반려된 신청은 반려 사유를 붉은 톤 안내 줄로 보여 준다 */
+  const rejectReason = String(r.reason || '').trim();
+  const rejectNote = (r.status === '반려' && rejectReason)
+    ? '<div class="reject-note"><span class="rj-k">반려 사유:</span><span>' + esc(rejectReason) + '</span></div>'
+    : '';
+
   return '<div class="hrow">'
     + '<div class="c-date">' + esc(md(r.date)) + '</div>'
     + '<div class="c-name">' + esc(stu ? stu.name : '—') + '</div>'
@@ -1371,6 +1449,7 @@ function reqRow(r, viewer){
     + '<div class="c-detail">' + detail + '</div>'
     + '<div class="c-amt">' + amount + '</div>'
     + '<div class="c-state">' + state + '</div>'
+    + rejectNote
     + '</div>';
 }
 
@@ -1778,10 +1857,11 @@ function adminSettings(labId){
 
     /* 학생 */
     + '<h3 style="font-size:13px;font-weight:800;margin:22px 0 6px">참여 학생 · PIN · 과제 배정</h3>'
-    + '<p class="small muted" style="margin:0 0 10px">과제 배정은 과제를 눌러 켜고 끕니다(원터치). PIN은 숫자 4자리면 됩니다.</p>'
+    + '<p class="small muted" style="margin:0 0 10px">과제 배정은 과제를 눌러 켜고 끕니다(원터치). PIN은 숫자 4자리면 됩니다. 이메일을 넣어 두면 청구를 반려할 때 사유 메일이 그 주소로 나갑니다.</p>'
     + '<div style="border:1px solid var(--line);border-radius:11px;padding:4px 14px">'
-    + '<div class="stu-row" style="border-bottom:1px solid var(--line2);padding:8px 0">'
+    + '<div class="stu-row stu-head" style="border-bottom:1px solid var(--line2);padding:8px 0">'
     +   '<div class="hd small muted">이름</div><div class="hd small muted">연구실</div><div class="hd small muted">PIN</div>'
+    +   '<div class="hd small muted">이메일 <span style="font-weight:600">· 반려 메일</span></div>'
     +   '<div class="hd small muted">배정 과제</div><div></div></div>'
     + (students || '<div class="empty">' + (scope ? esc(scope) + ' 소속 학생이 없습니다. 아래에서 추가하세요.' : '등록된 학생이 없습니다. 아래에서 추가하세요.') + '</div>')
     + '</div>'
@@ -1791,6 +1871,7 @@ function adminSettings(labId){
     +     '<div class="field"><label>이름</label><input id="ns-name" placeholder="예) 홍길동" /></div>'
     +     '<div class="field"><label>소속 연구실</label><select id="ns-lab">' + labOptions + '</select></div>'
     +     '<div class="field"><label>PIN</label><input id="ns-pin" inputmode="numeric" maxlength="8" placeholder="1234" /></div>'
+    +     '<div class="field"><label>이메일 <span class="muted" style="font-weight:600">(선택)</span></label><input id="ns-email" type="email" inputmode="email" autocomplete="off" placeholder="예) hong@skku.edu" /></div>'
     +   '</div>'
     +   '<button class="btn btn-primary btn-sm" style="margin-top:12px" data-action="add-student">학생 추가</button>'
     + '</div>'
@@ -1905,10 +1986,12 @@ function stuRow(s, labId){
     + '<input type="checkbox" data-action="toggle-assign" data-sid="' + esc(s.id) + '" data-pid="' + esc(p.id) + '"'
     + ((s.projects || []).indexOf(p.id) >= 0 ? ' checked' : '') + ' />'
     + esc(p.name) + '</label>').join('');
+  const email = String(s.email || '').trim();
   return '<div class="stu-row">'
     + '<input data-sfield="name" data-id="' + esc(s.id) + '" value="' + esc(s.name) + '" />'
     + '<select data-sfield="lab" data-id="' + esc(s.id) + '">' + labOptions + '</select>'
     + '<input data-sfield="pin" data-id="' + esc(s.id) + '" inputmode="numeric" maxlength="8" value="' + esc(s.pin) + '" />'
+    + '<input class="stu-email' + (email ? '' : ' blank') + '" type="email" inputmode="email" autocomplete="off" data-sfield="email" data-id="' + esc(s.id) + '" value="' + esc(email) + '" placeholder="이메일 없음 — 입력" title="반려 사유 메일을 받을 이메일" />'
     + '<div class="assign">' + (assign || '<span class="small muted">과제 없음</span>') + '</div>'
     + '<button class="btn btn-ghost danger btn-sm" data-action="del-student" data-id="' + esc(s.id) + '">삭제</button>'
     + '</div>';
@@ -1998,7 +2081,9 @@ document.addEventListener('click', async (e) => {
     case 'copy-link': await copyLabLink(el.getAttribute('data-lab')); break;
     case 'settle-travel': await settleTravel(el.getAttribute('data-id')); break;
     case 'approve-req': await setStatus(el.getAttribute('data-id'), '승인'); break;
-    case 'reject-req': await setStatus(el.getAttribute('data-id'), '반려'); break;
+    case 'reject-req': openRejectModal(el.getAttribute('data-id')); break;
+    case 'rej-chip': pickRejectChip(el); break;
+    case 'confirm-reject': await confirmReject(); break;
     case 'delete-req': await armOrDeleteRequest(el); break;
     case 'add-project': addProject(); break;
     case 'save-project': saveProject(el.getAttribute('data-id')); break;
@@ -2022,6 +2107,7 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('change', async (e) => {
   const t = e.target;
+  if(t && t.id === 'rej-mail'){ syncRejectModal(); return; }
   const action = t.getAttribute && t.getAttribute('data-action');
   if(action === 'toggle-assign'){
     const sid = t.getAttribute('data-sid'), pid = t.getAttribute('data-pid');
@@ -2037,7 +2123,7 @@ document.addEventListener('change', async (e) => {
   if(sf){
     const s = studentOf(t.getAttribute('data-id'));
     if(!s) return;
-    if(sf === 'pin') s.pin = String(t.value || '').trim();
+    if(sf === 'pin' || sf === 'email') s[sf] = String(t.value || '').trim();
     else s[sf] = t.value;
     await persistAdmin();
     render();
@@ -2054,6 +2140,7 @@ document.addEventListener('input', (e) => {
   if(d){ ui.draft[d] = t.value; return; }
   const tf = t.getAttribute('data-taxfield');
   if(tf){ ui[tf] = t.value; return; }
+  if(t.id === 'rej-email'){ syncRejectModal(); return; }
 });
 
 document.addEventListener('submit', async (e) => {
@@ -2493,7 +2580,6 @@ async function settleTravel(id){
 async function setStatus(id, status){
   const r = (S.requests || []).find(x => x.id === id);
   if(!r) return;
-  if(status === '반려' && !window.confirm('이 신청을 반려할까요? 잔액은 차감되지 않습니다.')) return;
   if(status === '승인' && !r.amount){ toast('금액이 없는 건은 승인할 수 없습니다', 'err'); return; }
   r.status = status;
   r.settledAt = nowStr();
@@ -2505,6 +2591,142 @@ async function setStatus(id, status){
   }
   saveLocal(); render();
   toast(status === '승인' ? '승인 · 세목 잔액에 반영했습니다' : '반려했습니다', status === '승인' ? 'ok' : undefined);
+}
+
+
+/* ---------------- 반려 사유 입력 + 연구자(학생) 메일 발송 ----------------
+   기존 window.confirm 대신 인앱 브라우저·모바일에서도 확실히 뜨는 자체 모달을 쓴다.
+   [반려] → 사유 입력(빠른 칩) · 받는 사람 이메일 확인 · 메일 함께 발송 체크 → [반려 확정] */
+const REJECT_REASON_CHIPS = [
+  { label:'증빙서류 누락', text:'증빙서류가 누락되었습니다. 거래명세서를 첨부해 다시 신청해 주세요.' },
+  { label:'거래명세서 보완 필요', text:'거래명세서의 금액·품목이 신청 내용과 달라 보완이 필요합니다.' },
+  { label:'과제·세목 확인 필요', text:'과제 또는 세목이 맞지 않습니다. 확인 후 다시 신청해 주세요.' },
+  { label:'증빙 사진 불명확', text:'첨부한 증빙 사진이 흐려 내용을 확인할 수 없습니다. 다시 촬영해 주세요.' },
+  { label:'세금계산서 정보 불일치', text:'세금계산서의 거래처·금액이 신청 내용과 일치하지 않습니다.' }
+];
+function openRejectModal(id){
+  const r = (S.requests || []).find(x => x.id === id);
+  if(!r) return;
+  const stu = studentOf(r.studentId);
+  const pr = projectOf(r.projectId);
+  const isTravel = r.type === 'travel';
+  const ct = claimTypeOf(r);
+  const email = stu && stu.email ? String(stu.email).trim() : '';
+  const who = stu ? stu.name : '알 수 없음';
+  const lab = pr ? pr.lab : (stu ? stu.lab : 'SMPL');
+  const typeLabel = isTravel ? '출장비 신청' : (ct === '재료비' ? '재료비 청구' : (ct === '분석료' ? '분석료 청구' : '청구'));
+  const item = isTravel ? ((r.place || '장소 미정') + ' · ' + travelLabel(r)) : (r.item || '—');
+  const chips = REJECT_REASON_CHIPS.map(c =>
+    '<button type="button" class="rej-chip" data-action="rej-chip" data-chip="' + esc(c.label) + '">' + esc(c.label) + '</button>').join('');
+  ui.reject = { id: id };
+  openModal('<div class="modal-card reject-modal" role="dialog" aria-modal="true" aria-labelledby="rej-title">'
+    + '<div class="rej-head"><div>'
+    +   '<h3 id="rej-title">청구 반려</h3>'
+    +   '<p>반려 사유는 학생 화면에 바로 표시되고, 체크하면 이메일로도 함께 안내합니다.</p>'
+    + '</div>'
+    + '<button type="button" class="rej-x" data-action="close-modal" aria-label="닫기">×</button></div>'
+    + '<div class="rej-summary">'
+    +   '<div class="rej-who"><span class="who">' + esc(who) + '</span>' + labBadge(lab) + '<span class="badge-type' + (isTravel ? ' travel' : '') + '">' + esc(typeLabel) + '</span></div>'
+    +   '<div class="rej-lines">'
+    +     '<div><span class="k">과제</span>' + esc(pr ? pr.name : '—') + '</div>'
+    +     '<div class="rej-item"><span class="k">' + (isTravel ? '출장' : '품목') + '</span>' + esc(item) + '</div>'
+    +     '<div class="amt"><span class="k">금액</span>' + (r.amount == null ? '미정 (다녀온 뒤 정산)' : '<b>' + wonWon(r.amount) + '</b>') + '</div>'
+    +   '</div>'
+    + '</div>'
+    + '<div class="rej-section">'
+    +   '<label for="rej-email">받는 사람 이메일</label>'
+    +   '<div class="rej-to"><input id="rej-email" type="email" inputmode="email" autocomplete="off" value="' + esc(email) + '" placeholder="예) student@skku.edu" /></div>'
+    +   '<p class="rej-email-note" id="rej-email-note"></p>'
+    + '</div>'
+    + '<div class="rej-section">'
+    +   '<div class="rej-label">자주 쓰는 사유</div>'
+    +   '<div class="rej-chips">' + chips + '</div>'
+    + '</div>'
+    + '<div class="rej-section">'
+    +   '<label for="rej-reason">반려 사유</label>'
+    +   '<textarea id="rej-reason" class="rej-reason" rows="3" maxlength="400" placeholder="예) 증빙서류가 누락되었습니다. 거래명세서를 첨부해 다시 신청해 주세요."></textarea>'
+    + '</div>'
+    + '<label class="rej-mailcheck"><input type="checkbox" id="rej-mail" checked /><span>이 내용을 이메일로도 보내기</span><span class="to" id="rej-mail-to"></span></label>'
+    + '<div class="rej-foot">'
+    +   '<button type="button" class="btn" data-action="close-modal">취소</button>'
+    +   '<button type="button" class="btn btn-danger" data-action="confirm-reject">반려 확정</button>'
+    + '</div>'
+    + '</div>');
+  syncRejectModal();
+  const ta = document.getElementById('rej-reason');
+  if(ta) setTimeout(() => ta.focus(), 60);
+}
+/* 받는 사람 이메일 칸 · 메일 발송 체크 상태를 서로 맞춘다 */
+function syncRejectModal(){
+  const em = document.getElementById('rej-email');
+  const note = document.getElementById('rej-email-note');
+  const mail = document.getElementById('rej-mail');
+  const to = document.getElementById('rej-mail-to');
+  if(!em || !note || !mail) return;
+  const v = String(em.value || '').trim();
+  const r = ui.reject && (S.requests || []).find(x => x.id === ui.reject.id);
+  const stu = r ? studentOf(r.studentId) : null;
+  const registered = !!(stu && stu.email && String(stu.email).trim() === v && v);
+  if(v){
+    note.className = 'rej-email-note';
+    note.textContent = registered
+      ? '학생 정보에 등록된 이메일입니다. 바꿔 적으면 이번 건에만 사용합니다.'
+      : '학생 정보에 등록된 이메일과 다릅니다. 이번 건 발송에만 사용합니다.';
+    em.classList.remove('missing');
+  } else {
+    note.className = 'rej-email-note warn';
+    note.textContent = '학생 정보에 이메일이 없습니다. 메일을 보내려면 받는 사람 이메일을 직접 입력해 주세요.';
+    em.classList.add('missing');
+  }
+  mail.disabled = !v;
+  if(!v){
+    if(mail.checked) mail.dataset.autoOff = '1';
+    mail.checked = false;
+  } else if(mail.dataset.autoOff === '1' && !mail.checked){
+    mail.checked = true;            // 이메일을 다시 넣으면 기본 체크 상태로 복귀
+    delete mail.dataset.autoOff;
+  } else if(mail.checked){
+    delete mail.dataset.autoOff;
+  }
+  to.textContent = (mail.checked && v) ? '· ' + v : '';
+}
+function pickRejectChip(el){
+  const ta = document.getElementById('rej-reason');
+  if(!ta) return;
+  const chip = el.getAttribute('data-chip');
+  const hit = REJECT_REASON_CHIPS.find(c => c.label === chip);
+  if(hit) ta.value = hit.text;
+  document.querySelectorAll('.rej-chip').forEach(b => b.classList.toggle('active', b === el));
+  ta.focus();
+}
+async function confirmReject(){
+  const id = ui.reject && ui.reject.id;
+  const r = (S.requests || []).find(x => x.id === id);
+  if(!r) return;
+  const reason = (document.getElementById('rej-reason').value || '').trim();
+  const email = (document.getElementById('rej-email').value || '').trim();
+  const sendMail = !!document.getElementById('rej-mail').checked && !!email;
+  if(!reason){ toast('반려 사유를 입력하세요', 'err'); document.getElementById('rej-reason').focus(); return; }
+  r.status = '반려';
+  r.reason = reason;
+  r.settledAt = nowStr();
+  r.rejectMailTo = sendMail ? email : '';
+  r.rejectMailAt = sendMail ? nowStr() : '';
+  let failMsg = '';
+  if(mode === 'worker' && workerUrl){
+    try {
+      const res = await api('/api/admin/settle', {
+        adminPin: session.pin, requestId: id, action: 'reject',
+        reason: reason, email: sendMail ? email : '', sendMail: sendMail
+      });
+      if(res.state) S = res.state;
+      if(sendMail && res.delivery && res.delivery.mail && res.delivery.mail !== 'sent') failMsg = '반려했습니다 · 반려 사유 메일 발송에 실패했습니다';
+    } catch(e){ failMsg = '서버 반영 실패 — 브라우저에만 반영했습니다'; }
+  }
+  closeModal();
+  saveLocal(); render();
+  if(failMsg) toast(failMsg, 'err');
+  else toast(sendMail ? '반려했습니다 · ' + email + '로 반려 사유 메일을 보냈습니다' : '반려했습니다');
 }
 
 /* 삭제 확인 — window.confirm 은 일부 모바일·인앱 브라우저에서 막히므로 버튼 두 번 누르기로 확인한다.
@@ -2633,9 +2855,11 @@ async function delBudget(id, idx){
 async function addStudent(){
   const name = (document.getElementById('ns-name').value || '').trim();
   const pin = (document.getElementById('ns-pin').value || '').trim() || '1234';
+  const emailEl = document.getElementById('ns-email');
+  const email = emailEl ? String(emailEl.value || '').trim() : '';
   if(!name){ toast('학생 이름을 입력하세요', 'err'); return; }
   if(!/^\d{4,8}$/.test(pin)){ toast('PIN은 숫자 4자리로 정하세요', 'err'); return; }
-  S.students.push({ id:'s' + Date.now().toString(36), name, lab: document.getElementById('ns-lab').value || 'SMPL', pin, projects: [] });
+  S.students.push({ id:'s' + Date.now().toString(36), name, lab: document.getElementById('ns-lab').value || 'SMPL', pin, email, projects: [] });
   await persistAdmin(); render(); toast(name + ' 님을 추가했습니다. 과제를 배정하세요', 'ok');
 }
 async function delStudent(id){
