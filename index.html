@@ -327,6 +327,17 @@
   table.mx tbody tr.total th.cat{background:#f1f6fd;font-size:12px;color:var(--ink)}
   table.mx tbody tr.total .mx-line b{font-size:11.5px;font-weight:800;color:var(--ink)}
 
+  /* 참여학생 줄 — 각 과제 세목·합계 아래에 그 과제에 배정된 학생(관리자 제외)을 칩으로 표시 */
+  table.mx tbody tr.mx-people th.cat{background:#f4f8fd;border-top:2px solid var(--line);font-size:11.5px;color:var(--ink2);padding:9px 12px}
+  table.mx tbody tr.mx-people td{background:#fbfcfe;border-top:2px solid var(--line);padding:9px 10px 10px}
+  .mx-people-sub{display:block;margin-top:1px;font-size:9.5px;font-weight:650;color:#93a1b6;letter-spacing:0;line-height:1.3}
+  .mx-people-list{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center}
+  .mx-chip{display:inline-flex;align-items:center;max-width:100%;padding:3px 7px;border-radius:999px;
+    background:var(--blue-soft);border:1px solid #d3e0fb;color:var(--blue-dark);
+    font-size:10.5px;font-weight:750;line-height:1.25;white-space:nowrap;word-break:keep-all;letter-spacing:-.01em}
+  .mx-people-cell.aeml .mx-chip{background:#f1ecff;border-color:#e0d6fd;color:#6d28d9}
+  .mx-people-empty{display:inline-block;font-size:10px;font-weight:650;color:#93a1b6;line-height:1.4;word-break:keep-all}
+
   @media (max-width:760px){
     .remain-note{font-size:11.5px;padding:9px 11px;line-height:1.5}
     .grp-head{flex-wrap:wrap;gap:4px 8px;padding:11px 12px}
@@ -351,6 +362,12 @@
     .mx-line{font-size:10px;gap:5px}
     .mx-line b{font-size:10px}
     .mx-line.rem b{font-size:11px}
+    table.mx tbody tr.mx-people th.cat{font-size:11px;padding:8px 9px}
+    table.mx tbody tr.mx-people td{padding:8px 8px 9px}
+    .mx-people-sub{font-size:8.5px}
+    .mx-people-list{gap:3px 4px}
+    .mx-chip{font-size:10px;padding:2px 6px}
+    .mx-people-empty{font-size:9.5px}
   }
 
   /* ---------- modal / toast ---------- */
@@ -1395,7 +1412,8 @@ function matrixCard(projectList){
   }).join('');
   return '<div class="card" style="margin-bottom:12px">'
     + '<div class="card-head"><div><h2 class="card-title">연구비 현황</h2>'
-    +   '<div class="card-sub">가로: 과제 · 세로: 세목 · 각 칸에 편성액 / 사용액 / 남은 금액 (단위: 원) · 넓은 표는 옆으로 넘겨 볼 수 있습니다</div></div>'
+    +   '<div class="card-sub">가로: 과제 · 세로: 세목 · 각 칸에 편성액 / 사용액 / 남은 금액 (단위: 원) · 넓은 표는 옆으로 넘겨 볼 수 있습니다'
+    +     (isAdminView() ? ' · 맨 아래 줄은 과제별 참여학생' : '') + '</div></div>'
     +   '<div class="mx-tools">'
     +     '<span class="small muted">' + (labs.length > 1 ? '두 연구실 전체' : esc(labOf(labs[0]).name) + ' 기준') + '</span>'
     +     '<button class="btn btn-sm btn-outline-blue" data-action="export-csv" title="화면에 보이는 표를 엑셀에서 바로 열리는 CSV 파일로 내려받습니다">📥 엑셀 다운로드</button>'
@@ -1403,6 +1421,11 @@ function matrixCard(projectList){
     + remainNote()
     + '<div class="mx-stack">' + sections + '</div>'
     + '</div>';
+}
+/* 과제에 배정된 참여학생 — 관리자 화면에서만 표시 · 관리자 테스트 계정(s.name === '관리자')은 제외 */
+function isAdminView(){ return !!(session && session.role === 'admin'); }
+function projectParticipants(pid){
+  return (S.students || []).filter(s => s && s.name !== '관리자' && (s.projects || []).indexOf(pid) >= 0);
 }
 function matrixTable(projects){
   const statsBy = {};
@@ -1433,8 +1456,20 @@ function matrixTable(projects){
       remain: st.reduce((s, b) => s + b.remain, 0)
     };
   });
+  const peopleRow = !isAdminView() ? '' : (() => {
+    const people = projects.map(p => {
+      const list = projectParticipants(p.id);
+      const inner = list.length
+        ? '<div class="mx-people-list">' + list.map(s => '<span class="mx-chip" title="' + esc(s.name) + '">' + esc(s.name) + '</span>').join('') + '</div>'
+        : '<span class="mx-people-empty">등록된 참여학생 없음</span>';
+      const cls = String(p.lab || '').toUpperCase() === 'AEML' ? ' aeml' : '';
+      return '<td class="mx-people-cell' + cls + '">' + inner + '</td>';
+    }).join('');
+    return '<tr class="mx-people"><th class="cat">참여학생<span class="mx-people-sub">관리자 제외</span></th>' + people + '</tr>';
+  })();
   return '<div class="mx-wrap"><table class="mx"><thead>' + head + '</thead><tbody>' + body
     + '<tr class="total"><th class="cat">합계</th>' + totals.map(t => '<td>' + mxCell(t.planned, t.used, t.remain) + '</td>').join('') + '</tr>'
+    + peopleRow
     + '</tbody></table></div>';
 }
 
@@ -1480,6 +1515,16 @@ function matrixCsv(){
     };
     orderCats(cats).forEach(cat => line(cat, 'cat'));
     line('합계', 'total');
+    /* 참여학생 줄 — 관리자 화면 CSV 에서만. 과제마다 3열 중 첫 열에 이름(, 구분)을 넣고 나머지 두 열은 비운다 */
+    if(isAdminView()){
+      const row = [sec.lab.name, '참여학생'];
+      cols.forEach(c => {
+        if(c.lab.id !== sec.lab.id){ row.push('', '', ''); return; }
+        const names = projectParticipants(c.p.id).map(s => s.name);
+        row.push(names.length ? names.join(', ') : '등록된 참여학생 없음', '', '');
+      });
+      rows.push(row);
+    }
   });
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n');
 }
