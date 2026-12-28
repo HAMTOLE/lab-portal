@@ -1021,37 +1021,163 @@ body{
   }
   .estepadd:active{background:#e9f4f2;}
 </style>
+<style id="slim-header">
+  /* ============================================================
+     1안 · 초슬림 헤더 + 바로 할 일 추가 바 (2026-12-28)
+     · 기존 딥 틸/민트 팔레트·카드·탭·기능은 그대로 두고
+       상단 장식(통계 3칸·PROGRESS 바·태그·원자 그래픽)을 걷어내고
+       1줄 헤더(약 58px)와 빠른 추가 바를 얹는다.
+     · 이 블록을 지우고 헤더 HTML 을 되돌리면 이전 화면으로 돌아간다.
+     ============================================================ */
+  /* ---------- 초슬림 1줄 헤더 ---------- */
+  .panel.hdr{
+    margin:12px 12px 0;
+    border-radius:24px;
+    padding:11px 11px 11px 12px;
+  }
+  .hdr-row{display:flex;align-items:center;gap:8px;min-width:0;}
+  .hdr .brand{display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;}
+  .hdr .mark{
+    width:36px;height:36px;flex:0 0 36px;border-radius:12px;
+    background:linear-gradient(160deg, rgba(143,240,220,.26), rgba(255,255,255,.05));
+    border:1px solid rgba(143,240,220,.46);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 4px 10px -6px rgba(0,0,0,.45);
+  }
+  .hdr .mark svg{width:22px;height:22px;display:block;}
+  .hdr h1{
+    margin:0;min-width:0;font-size:18px;line-height:1.15;font-weight:800;letter-spacing:-.02em;
+    color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  @media (max-width:419px){
+    .hdr h1{font-size:17px;}
+  }
+  @media (max-width:379px){
+    .hdr h1{font-size:16px;}
+    .hdr .lnk{padding:0 9px;font-size:11px;}
+  }
+  .overbadge{
+    flex:0 0 auto;height:24px;padding:0 9px;border:0;border-radius:999px;
+    display:inline-flex;align-items:center;gap:4px;
+    font-family:var(--sans);font-size:11.5px;font-weight:800;letter-spacing:-.01em;
+    color:#fff;background:linear-gradient(180deg,#F4A93C 0%,#E38A1E 100%);
+    box-shadow:0 4px 10px -5px rgba(227,138,30,.65), inset 0 1px 0 rgba(255,255,255,.28);
+    white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .overbadge[hidden]{display:none;}
+  .overbadge:active{transform:translateY(1px);}
+  .overbadge b{font-family:var(--mono);font-weight:800;font-size:12px;}
+  .hdr .links{flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:5px;}
+  .hdr .lnk{
+    height:32px;padding:0 10px;border-radius:999px;
+    font-size:11.5px;gap:4px;
+  }
+  .hdr .lnk.primary{font-size:12px;padding:0 11px;}
+
+  /* ---------- 바로 할 일 추가 바 ---------- */
+  .qa{
+    position:relative;margin:12px 12px 0;
+    background:#fff;border:1px solid #cce3df;border-radius:22px;
+    box-shadow:0 2px 4px rgba(13,74,84,.04), 0 12px 24px -18px rgba(13,74,84,.35);
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .qa:focus-within{
+    border-color:#8fdcd0;
+    box-shadow:0 0 0 3px rgba(23,181,151,.13), 0 12px 24px -18px rgba(13,74,84,.35);
+  }
+  .qa-row{display:flex;align-items:center;gap:6px;margin:0;padding:7px 7px 7px 15px;}
+  .qa-in{
+    flex:1 1 auto;min-width:0;height:38px;padding:0;border:0;outline:none;background:transparent;
+    font-family:var(--sans);font-size:15px;font-weight:600;letter-spacing:-.015em;color:#10353a;
+  }
+  .qa-in::placeholder{color:#8aa8a9;font-weight:500;letter-spacing:-.01em;}
+  .qa-opt{
+    flex:0 0 34px;width:34px;height:34px;padding:0;border:0;border-radius:11px;
+    background:transparent;color:#86a5a6;display:grid;place-items:center;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;transition:background .15s ease, color .15s ease;
+  }
+  .qa.open .qa-opt{color:#0d8b74;background:#e9f4f2;}
+  .qa-opt:active{transform:scale(.94);}
+  .qa-add{
+    flex:0 0 auto;height:38px;padding:0 14px 0 11px;border:0;border-radius:13px;
+    display:inline-flex;align-items:center;gap:3px;cursor:pointer;
+    font-family:var(--sans);font-size:13.5px;font-weight:800;letter-spacing:-.01em;color:#053a30;
+    background:linear-gradient(180deg,#8df1df 0%,#64dfc4 100%);
+    box-shadow:0 6px 12px -8px rgba(23,181,151,.75), inset 0 1px 0 rgba(255,255,255,.45);
+    -webkit-tap-highlight-color:transparent;transition:transform .1s ease, opacity .15s ease;
+  }
+  .qa-add:active{transform:translateY(1px);}
+  .qa-add[disabled]{opacity:.6;pointer-events:none;}
+  .qa-opts{
+    display:none;margin:0 13px 0 15px;padding:11px 0 12px;
+    border-top:1px dashed #d5e8e5;
+  }
+  .qa.open .qa-opts{display:block;animation:qaIn .16s ease;}
+  @keyframes qaIn{from{opacity:0;transform:translateY(-3px);}to{opacity:1;transform:none;}}
+  .qa-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .qa-line + .qa-line{margin-top:7px;}
+  .qa-lbl{
+    flex:0 0 28px;font-family:var(--sans);font-size:11px;font-weight:700;
+    letter-spacing:-.01em;color:#82a0a1;
+  }
+  .qa-chips{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:5px;min-width:0;}
+  .qa-chips button{
+    height:29px;padding:0 11px;border-radius:999px;
+    border:1px solid #cce3df;background:#f2faf8;color:#4d6d70;
+    font-family:var(--sans);font-size:11.5px;font-weight:700;letter-spacing:-.01em;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .qa-chips button.on{
+    background:#0d4a54;border-color:#0d4a54;color:#fff;
+    box-shadow:0 4px 8px -6px rgba(13,74,84,.6);
+  }
+  .qa-date{
+    display:block;width:150px;height:32px;margin:8px 0 0 36px;padding:0 9px;
+    border:1.5px solid #cce3df;border-radius:10px;background:#f4faf9;
+    font-family:var(--mono);font-size:12px;color:#10353a;outline:none;
+  }
+  .qa-date:focus{border-color:#17b597;}
+  .qa-date[hidden]{display:none;}
+
+  /* ---------- 동기화 상태 줄: 빠른 추가 바 아래 작은 한 줄 ---------- */
+  .sync-line{
+    margin:9px 16px 0;justify-content:flex-end;gap:5px;
+    font-size:9.5px;letter-spacing:.05em;color:#7f9ea0;min-height:15px;
+  }
+  .sync-line .dot{width:6px;height:6px;background:#17b597;box-shadow:0 0 0 2px rgba(23,181,151,.16);}
+  .sync-line .dot.bad{background:#e06767;box-shadow:0 0 0 2px rgba(224,103,103,.2);}
+  .sync-line .dot.busy{background:#e0a23c;box-shadow:0 0 0 2px rgba(224,162,60,.2);animation:pulse 1.1s ease-in-out infinite;}
+
+  /* ---------- 지연 배지 → 지연 항목으로 이동 ---------- */
+  #list .task, #list .gh{scroll-margin-top:74px;}
+  .task.flash{animation:qaFlash 1.4s ease;}
+  @keyframes qaFlash{
+    0%{box-shadow:0 0 0 0 rgba(227,138,30,.55);}
+    30%{box-shadow:0 0 0 5px rgba(227,138,30,.30);}
+    100%{box-shadow:0 0 0 0 rgba(227,138,30,0);}
+  }
+</style>
 </head><body>
 <div class="app">
 
-  <!-- ===== 계측 패널 ===== -->
-  <header class="panel">
-    <div class="panel-top">
+  <!-- ===== 초슬림 헤더 (1안) ===== -->
+  <header class="panel hdr">
+    <div class="hdr-row">
       <div class="brand">
         <span class="mark" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-            <defs>
-              <linearGradient id="liq" x1="8" y1="12" x2="16" y2="21" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#5BE7C0"/><stop offset="1" stop-color="#0EA5E9"/>
-              </linearGradient>
-            </defs>
+          <svg viewBox="0 0 24 24" fill="none">
             <path d="M9.2 3h5.6M10.4 3v5.1L5.6 17.3A2.6 2.6 0 0 0 7.9 21h8.2a2.6 2.6 0 0 0 2.3-3.7L13.6 8.1V3"
-                  stroke="#EAF7FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M7.1 15.2h9.8l1.4 2.6a1.9 1.9 0 0 1-1.7 2.7H7.4a1.9 1.9 0 0 1-1.7-2.7z" fill="url(#liq)" opacity=".92"/>
-            <circle cx="10.6" cy="18.2" r="1" fill="#06231A" opacity=".35"/>
-            <circle cx="13.4" cy="17.1" r=".8" fill="#06231A" opacity=".3"/>
-            <circle cx="12.2" cy="4.7" r="1.15" stroke="#9BF3D7" stroke-width="1.1"/>
-            <circle cx="15.6" cy="2.4" r=".85" stroke="#9BF3D7" stroke-width="1.1"/>
+                  stroke="#EAF7FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M7.4 15.2h9.2l1.3 2.5a1.9 1.9 0 0 1-1.7 2.8H7.8a1.9 1.9 0 0 1-1.7-2.8z" fill="#7FF5D4" opacity=".95"/>
+            <circle cx="10.6" cy="18.2" r="1" fill="#0d4a54" opacity=".45"/>
+            <circle cx="13.4" cy="17.1" r=".8" fill="#0d4a54" opacity=".4"/>
           </svg>
         </span>
-        <div class="brand-txt">
-          <h1>연구실 할 일</h1>
-          <div class="eyebrow">LAB LOGBOOK · NOTION SYNC</div>
-        </div>
+        <h1>연구실 할 일</h1>
+        <button class="overbadge" id="overBadge" type="button" hidden aria-label="지연 항목으로 이동">지연 <b id="overN">0</b></button>
       </div>
       <div class="links">
         <a class="lnk primary" href="https://hamtole.github.io/lab-portal/" target="_blank" rel="noopener">
-          포털 열기
+          포털
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M7 17 17 7M9 7h8v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -1065,49 +1191,51 @@ body{
         </a>
       </div>
     </div>
-
-    <svg class="atom" viewBox="0 0 200 200" fill="none" aria-hidden="true">
-      <ellipse cx="100" cy="100" rx="92" ry="38" stroke="#7CE7C8" stroke-width="2" transform="rotate(-28 100 100)"/>
-      <ellipse cx="100" cy="100" rx="92" ry="38" stroke="#7CE7C8" stroke-width="2" transform="rotate(28 100 100)"/>
-      <ellipse cx="100" cy="100" rx="92" ry="38" stroke="#7CE7C8" stroke-width="2"/>
-      <circle cx="100" cy="100" r="9" fill="#7CE7C8"/>
-      <circle cx="176" cy="70" r="5" fill="#7CE7C8"/>
-      <circle cx="31" cy="139" r="4" fill="#7CE7C8"/>
-    </svg>
-
-    <div class="tagrow">
-      <span class="tag">SKKU · 신소재공학부</span>
-      <span class="tag mint">SMPL / AEML</span>
-    </div>
-
-    <div class="gauges">
-      <div class="gauge">
-        <div class="g-lbl">OPEN</div>
-        <div class="g-ko">미완료</div>
-        <div class="g-val" id="gOpen">0</div>
-      </div>
-      <div class="gauge">
-        <div class="g-lbl">OVERDUE</div>
-        <div class="g-ko">지연 <b id="gOverN">0</b>건</div>
-        <div class="g-val" id="gOver">0</div>
-      </div>
-      <div class="gauge">
-        <div class="g-lbl">DUE TODAY</div>
-        <div class="g-ko">오늘 마감</div>
-        <div class="g-val go" id="gToday">0</div>
-      </div>
-    </div>
-
-    <div class="meter">
-      <div class="meter-head">
-        <span class="mono">PROGRESS</span>
-        <span class="mono"><b id="mDone">0</b> / <b id="mAll">0</b></span>
-      </div>
-      <div class="bar"><i id="barFill" style="--p:0%"></i><span></span></div>
-    </div>
-
-    <div class="sync" id="syncBar" role="button" tabindex="0" aria-label="노션에서 새로고침"><span class="dot" id="syncDot"></span> <span id="syncTxt">노션과 동기화 중…</span></div>
   </header>
+
+  <!-- ===== 바로 할 일 추가 (1안) ===== -->
+  <section class="qa" id="quickAdd" aria-label="새 할 일 바로 추가">
+    <form class="qa-row" id="qaForm" autocomplete="off">
+      <input class="qa-in" id="qaInput" type="text" placeholder="+ 새 할 일 바로 추가..." maxlength="200"
+             enterkeyhint="done" aria-label="새 할 일 제목" aria-controls="qaOpts">
+      <button class="qa-opt" id="qaOpt" type="button" aria-label="분류·기한 옵션" aria-expanded="false" aria-controls="qaOpts">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="16" cy="7" r="2" stroke="currentColor" stroke-width="2"/>
+          <circle cx="8" cy="17" r="2" stroke="currentColor" stroke-width="2"/>
+          <circle cx="10" cy="12" r="2" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </button>
+      <button class="qa-add" id="qaAdd" type="submit">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+        </svg>
+        <span>추가</span>
+      </button>
+    </form>
+    <div class="qa-opts" id="qaOpts">
+      <div class="qa-line">
+        <span class="qa-lbl">분류</span>
+        <div class="qa-chips" id="qaCat" role="group" aria-label="분류">
+          <button type="button" data-v="SMPL">SMPL</button>
+          <button type="button" data-v="AEML">AEML</button>
+          <button type="button" data-v="기타">기타</button>
+        </div>
+      </div>
+      <div class="qa-line">
+        <span class="qa-lbl">기한</span>
+        <div class="qa-chips" id="qaDue" role="group" aria-label="기한">
+          <button type="button" data-v="없음">없음</button>
+          <button type="button" data-v="오늘">오늘</button>
+          <button type="button" data-v="내일">내일</button>
+          <button type="button" data-v="직접 선택">직접 선택</button>
+        </div>
+      </div>
+      <input class="qa-date" id="qaDate" type="date" hidden aria-label="기한 날짜">
+    </div>
+  </section>
+
+  <div class="sync sync-line" id="syncBar" role="button" tabindex="0" aria-label="노션에서 새로고침"><span class="dot" id="syncDot"></span> <span id="syncTxt">노션과 동기화 중…</span></div>
 
   <!-- ===== 채널 ===== -->
   <nav class="channels" id="channels" role="tablist" aria-label="목록 필터">
@@ -1430,7 +1558,7 @@ body{
     return null;
   }
   function pendingWork() {
-    if (state.busy) return true;
+    if (state.busy || qaBusy) return true;
     if (editTask || editSaving) return true;   /* 수정 창을 열어 둔 동안은 자동 새로고침을 멈춘다 */
     for (var i = 0; i < state.tasks.length; i++) {
       var t = state.tasks[i];
@@ -1748,7 +1876,6 @@ body{
   function updateStats() {
     var open = state.tasks.filter(function (t) { return !t.done; });
     var over = open.filter(function (t) { return bucketOf(t) === 'overdue'; });
-    var today = open.filter(function (t) { return bucketOf(t) === 'today'; });
     var doneN = state.tasks.filter(function (t) { return t.done; }).length;
 
     $('cAll').textContent = open.length;
@@ -1756,35 +1883,15 @@ body{
     $('cAeml').textContent = open.filter(function (t) { return t.category === 'AEML'; }).length;
     $('cDone').textContent = doneN;
 
-    $('gOpen').textContent = open.length;
-    $('gOverN').textContent = over.length;
-    var overEl = $('gOver');
-    if (over.length) {
-      var worst = 0;
-      over.forEach(function (t) { worst = Math.max(worst, Math.abs(daysDiff(t.due, kstToday()))); });
-      overEl.textContent = 'D+' + worst;
-      overEl.className = 'g-val warn';
-    } else {
-      overEl.textContent = '0';
-      overEl.className = 'g-val';
+    /* 초슬림 헤더: 지연 건수 배지 (0이면 숨김, 누르면 지연 항목으로 이동) */
+    var badge = $('overBadge');
+    if (badge) {
+      var overN = $('overN');
+      if (overN) overN.textContent = over.length;
+      badge.hidden = over.length === 0;
+      badge.setAttribute('aria-label', '지연 ' + over.length + '건 · 지연 항목으로 이동');
     }
-    $('gToday').textContent = today.length;
-
-    /* PROGRESS: 단계(step) 하나 + 단건 하나를 같은 '칸'으로 센다 */
-    var totalUnits = 0, doneUnits = 0;
-    state.tasks.forEach(function (t) {
-      if (kindOf(t) === 'big') {
-        totalUnits += t.steps.length;
-        t.steps.forEach(function (s) { if (s.done) doneUnits++; });
-      } else {
-        totalUnits += 1;
-        if (t.done) doneUnits += 1;
-      }
-    });
-    $('mDone').textContent = doneUnits;
-    $('mAll').textContent = totalUnits;
-    var pct = totalUnits ? Math.round(doneUnits / totalUnits * 100) : 0;
-    $('barFill').style.setProperty('--p', pct + '%');
+    syncQaChips();
 
     if ($('segCat')) {
       Array.prototype.forEach.call($('segCat').querySelectorAll('button'), function (b) {
@@ -1822,6 +1929,7 @@ body{
 
   function setFilter(f) {
     state.filter = f;
+    qaCat = '';   /* 탭을 바꾸면 빠른 추가 분류는 새 탭의 기본값을 따른다 */
     Array.prototype.forEach.call(document.querySelectorAll('.ch'), function (x) {
       var on = x.dataset.f === f;
       x.classList.toggle('on', on);
@@ -2160,6 +2268,119 @@ body{
       if (err.code === 401) openSettings('비밀키가 만료됐어요. 다시 넣어 주세요.');
       else toast('등록하지 못했어요 · 제목은 그대로 남겨 뒀어요', 'bad');
     });
+  }
+
+  /* ---------- 바로 할 일 추가 (1안) ---------- */
+  var qaBusy = false;
+  var qaCat = '';          /* '' = 지금 탭(또는 최근 카테고리) 따름, 값이 있으면 사용자가 고른 분류 */
+  var qaDueMode = '없음';
+
+  function qaCategory() {
+    if (qaCat) return qaCat;
+    if (state.filter === 'smpl') return 'SMPL';
+    if (state.filter === 'aeml') return 'AEML';
+    return CATS.indexOf(state.lastCat) >= 0 ? state.lastCat : CATS[0];
+  }
+  function qaDueValue() {
+    if (qaDueMode === '없음') return '';
+    var today = kstToday();
+    if (qaDueMode === '오늘') return today;
+    if (qaDueMode === '내일') return addDays(today, 1);
+    var picked = $('qaDate') ? $('qaDate').value : '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : '';
+  }
+  function syncQaChips() {
+    var cat = qaCategory();
+    Array.prototype.forEach.call(document.querySelectorAll('#qaCat button'), function (b) {
+      var on = b.dataset.v === cat;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#qaDue button'), function (b) {
+      var on = b.dataset.v === qaDueMode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var d = $('qaDate');
+    if (d) d.hidden = (qaDueMode !== '직접 선택');
+  }
+
+  function qaSubmit() {
+    var input = $('qaInput');
+    if (!input || qaBusy || state.busy) return;
+    var title = input.value.trim().slice(0, 200);
+    if (!title) { try { input.focus(); } catch (e) {} return; }
+
+    var category = qaCategory();
+    var due = qaDueValue();
+
+    var temp = normalize({
+      id: '', title: title, category: category, source: '직접 추가', due: due, done: false, steps: []
+    });
+    temp.temp = true;
+    temp.saving = true;
+    temp.id = 'tmp-' + Date.now();
+    state.tasks.push(temp);
+
+    /* 지금 탭에서 보이지 않는 분류(또는 완료됨 탭)면 전체 탭으로 옮겨 결과를 바로 보여 준다 */
+    var shows = state.filter === 'all'
+      || (state.filter === 'smpl' && category === 'SMPL')
+      || (state.filter === 'aeml' && category === 'AEML');
+    if (!shows) setFilter('all'); else render();
+
+    qaBusy = true;
+    state.busy = true;
+    input.value = '';
+    var addBtn = $('qaAdd');
+    if (addBtn) addBtn.disabled = true;
+
+    var payload = { title: title, category: category };
+    if (due) payload.due = due;
+
+    api('/todos', { method: 'POST', body: payload }).then(function (data) {
+      qaBusy = false;
+      state.busy = false;
+      if (addBtn) addBtn.disabled = false;
+      var made = data && data.item ? normalize(data.item) : null;
+      var idx = state.tasks.indexOf(temp);
+      if (made && idx >= 0) state.tasks.splice(idx, 1, made);
+      else if (idx >= 0) { temp.temp = false; temp.saving = false; }
+
+      state.lastCat = category;
+      writeLS(LS.cat, category);
+      qaCat = '';
+      qaDueMode = '없음';
+      var dateEl = $('qaDate');
+      if (dateEl) { dateEl.hidden = true; dateEl.value = ''; }
+      saveCache();
+      syncQaChips();
+      render();
+      toast('노션 「🧪 연구실 할 일」에 기록했어요 · ' + category + (due ? ' · ' + fmtDate(due) : ''), 'good');
+    }).catch(function (err) {
+      qaBusy = false;
+      state.busy = false;
+      if (addBtn) addBtn.disabled = false;
+      var idx = state.tasks.indexOf(temp);
+      if (idx >= 0) state.tasks.splice(idx, 1);
+      render();
+      if (!input.value) input.value = title;
+      try { input.focus(); } catch (e) {}
+      if (err.code === 401) openSettings('비밀키가 만료됐어요. 다시 넣어 주세요.');
+      else toast('등록하지 못했어요 · 제목은 그대로 남겨 뒀어요', 'bad');
+    });
+  }
+
+  /* 지연 배지 → 목록의 첫 지연 항목으로 이동 */
+  function jumpOverdue() {
+    var over = state.tasks.filter(function (t) { return !t.done && bucketOf(t) === 'overdue'; });
+    if (!over.length) return;
+    var shown = over.some(function (t) { return visible(t); });
+    if (!shown) setFilter('all');
+    var target = document.querySelector('#list .task.overdue');
+    if (!target) return;
+    try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { target.scrollIntoView(); } catch (e2) {} }
+    target.classList.add('flash');
+    setTimeout(function () { target.classList.remove('flash'); }, 1500);
   }
 
   /* ---------- 설정 시트 ---------- */
@@ -2642,6 +2863,64 @@ body{
     if (e.key === 'Enter') { e.preventDefault(); addTask(); }
   });
 
+  /* ---------- 바로 할 일 추가 바 이벤트 ---------- */
+  var qaEl = $('quickAdd');
+  var qaOutsideDown = false;
+  function setQaOpen(on) {
+    if (!qaEl) return;
+    qaEl.classList.toggle('open', !!on);
+    if ($('qaOpt')) $('qaOpt').setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  if (qaEl) {
+    $('qaForm').addEventListener('submit', function (e) { e.preventDefault(); qaSubmit(); });
+    $('qaInput').addEventListener('keydown', function (e) {
+      /* 한글 조합 중 Enter 는 글자 확정용 — 제출하지 않는다 */
+      if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
+    });
+    $('qaCat').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button') : null;
+      if (!b) return;
+      qaCat = CATS.indexOf(b.dataset.v) >= 0 ? b.dataset.v : '';
+      syncQaChips();
+    });
+    $('qaDue').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button') : null;
+      if (!b) return;
+      qaDueMode = b.dataset.v || '없음';
+      if (qaDueMode === '직접 선택' && $('qaDate') && !$('qaDate').value) $('qaDate').value = kstToday();
+      syncQaChips();
+      if (qaDueMode === '직접 선택' && $('qaDate')) { try { $('qaDate').focus(); } catch (err) {} }
+    });
+    qaEl.addEventListener('focusin', function () {
+      setQaOpen(true);
+    });
+    qaEl.addEventListener('focusout', function () {
+      /* 포인터로 바깥을 누른 경우는 click 이 끝난 뒤에 닫는다.
+         먼저 접히면 아래 탭이 위로 밀려 클릭이 다른 곳에 떨어진다. */
+      setTimeout(function () {
+        if (qaOutsideDown) return;
+        if (!qaEl.contains(document.activeElement)) setQaOpen(false);
+      }, 0);
+    });
+    document.addEventListener('pointerdown', function (e) {
+      qaOutsideDown = !(qaEl.contains(e.target));
+    }, true);
+    document.addEventListener('click', function (e) {
+      qaOutsideDown = false;
+      if (!qaEl.contains(e.target)) setQaOpen(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && qaEl.classList.contains('open')) { setQaOpen(false); try { $('qaInput').blur(); } catch (err) {} }
+    });
+    qaEl.addEventListener('click', function (e) {
+      /* 입력줄 여백을 눌러도 입력칸으로 포커스 */
+      if (e.target === qaEl || (e.target.closest && e.target.closest('.qa-row') && !e.target.closest('button') && e.target.tagName !== 'INPUT')) {
+        try { $('qaInput').focus(); } catch (err) {}
+      }
+    });
+  }
+  if ($('overBadge')) $('overBadge').addEventListener('click', jumpOverdue);
+
   $('syncBar').addEventListener('click', function () { load({ quiet: false }); });
 
   $('footSettings').addEventListener('click', function () { openSettings(''); });
@@ -2665,6 +2944,7 @@ body{
     b.classList.toggle('on', b.dataset.v === state.lastCat);
   });
   refreshDuePreview();
+  syncQaChips();
   render();
 
   var cached = loadCache();
