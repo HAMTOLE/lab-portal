@@ -34,8 +34,10 @@
      DELETE /todos/:id/steps/:blockId 단계 삭제 (to_do 블록을 휴지통으로)      → { ok, id }
 
    하위 요청 한도
-     GET /todos 는 페이지 목록을 읽은 뒤, 앞의 35건까지 단계 블록을 5건씩 묶어 병렬 조회합니다.
-     (DB 1 + 블록 최대 35 = 36 요청, 무료 플랜의 50 요청 한도 안) 블록 조회에 실패한 페이지는 steps: [] 로 폴백합니다.
+     GET /todos 는 페이지 목록을 읽은 뒤(DB 최대 3회), 단계 블록을 최대 45건까지 5건씩 묶어 병렬 조회합니다.
+     미완료(!done)를 먼저 — 기한이 있는 항목은 임박한 날짜 순, 기한 없는 항목은 그 뒤에 원래 순서대로 —
+     조회하고, 자리가 남으면 완료 항목을 최근 완료일(doneOn) 순으로 채웁니다.
+     (DB 최대 3 + 블록 최대 45 = 48 요청, 무료 플랜의 50 요청 한도 안) 블록 조회에 실패한 페이지는 steps: [] 로 폴백합니다.
 
    잠금
      APP_SECRET 이 있으면 모든 /todos 요청에 헤더 X-Todo-Key 가 필요합니다.
@@ -48,8 +50,11 @@ const NOTION_VERSION_LEGACY = "2022-06-28";  /* databases API (fallback) */
 const DS_FALLBACK = "4388d929-53b6-81a1-9452-000b5d032294";  /* 🧪 연구실 할 일 (data source) */
 const DB_FALLBACK = "4388d929-53b6-81ad-ba5b-e4e4491bf916";  /* 🧪 연구실 할 일 (database) */
 
+/* 배포 확인용 버전 — GET / 와 GET /todos 응답의 version */
+const WORKER_VERSION = "2026-12-29-active-steps";
+
 /* 단계(to_do 블록) 관련 한도 */
-const MAX_STEP_PAGES = 35;   /* GET /todos 에서 steps 를 조회할 페이지 수 상한 (하위 요청 한도 보호) */
+const MAX_STEP_PAGES = 45;   /* GET /todos 에서 steps 를 조회할 페이지 수 상한 (DB 3 + 블록 45 = 48 < 50) */
 const STEP_CHUNK = 5;        /* 한 번에 병렬로 조회할 페이지 수 */
 const MAX_STEPS = 50;        /* 한 번에 추가/저장하는 단계 수 상한 */
 const MAX_STEP_TEXT = 500;   /* 단계 글자 수 상한 */
@@ -204,7 +209,10 @@ async function queryTodos(env) {
     try {
       data = await notionRequest(env, `/data_sources/${dsIdOf(env)}/query`, "POST", payload, NOTION_VERSION);
     } catch (err) {
-      if (err.status === 400 || err.status === 404) {
+      /* data_sources API 자체를 모를 때(첫 호출 400/404)만 예전 databases API 로 폴백.
+         일부 페이지를 받은 뒤라면 다시 처음부터 조회하지 않고 그대로 올려보내
+         하위 요청 한도(50) 안에서 안전하게 실패하게 한다. */
+      if ((err.status === 400 || err.status === 404) && pages.length === 0) {
         return await queryTodosLegacy(env);
       }
       throw err;
@@ -327,9 +335,46 @@ async function fetchStepsForPage(env, pageId) {
   }
 }
 
-/* 페이지 목록에 steps 를 붙인다 — 앞의 35건까지, 5건씩 묶어 병렬 조회 */
+/* 단계를 조회할 페이지 우선순위
+   1) 미완료(!done) 우선 — 기한이 있는 항목을 기한 임박한(날짜가 빠른) 순으로, 기한 없는 항목은 뒤에 원래 순서대로
+   2) 자리가 남을 때만 완료 항목 — 최근에 완료한(doneOn 내림차순) 순으로
+   하위 요청 한도(무료 플랜 50)를 넘지 않도록 limit(MAX_STEP_PAGES)까지만 고른다. */
+function stepTargets(items, limit) {
+  const active = [];
+  const done = [];
+  items.forEach((item, index) => {
+    if (item.done) done.push({ item, index });
+    else active.push({ item, index });
+  });
+
+  active.sort((a, b) => {
+    const da = isoDate(a.item.due);
+    const db = isoDate(b.item.due);
+    if (da !== db) {
+      if (!da) return 1;          /* 기한 없는 항목은 뒤로 */
+      if (!db) return -1;
+      return da < db ? -1 : 1;    /* 기한이 임박한 날짜 먼저 */
+    }
+    return a.index - b.index;     /* 같은 기한이면 원래 순서 */
+  });
+
+  done.sort((a, b) => {
+    const da = isoDate(a.item.doneOn);
+    const db = isoDate(b.item.doneOn);
+    if (da !== db) {
+      if (!da) return 1;          /* 완료일 없는 항목은 뒤로 */
+      if (!db) return -1;
+      return da < db ? 1 : -1;    /* 최근 완료 먼저 */
+    }
+    return a.index - b.index;
+  });
+
+  return active.concat(done).slice(0, Math.max(0, limit)).map((entry) => entry.item);
+}
+
+/* 페이지 목록에 steps 를 붙인다 — 미완료·기한 임박 우선으로 최대 45건, 5건씩 묶어 병렬 조회 */
 async function attachSteps(env, items) {
-  const targets = items.slice(0, MAX_STEP_PAGES);
+  const targets = stepTargets(items, MAX_STEP_PAGES);
   for (let i = 0; i < targets.length; i += STEP_CHUNK) {
     const chunk = targets.slice(i, i + STEP_CHUNK);
     await Promise.all(
@@ -479,7 +524,7 @@ export default {
       return json(env, request, {
         ok: true,
         name: "lab-todo",
-        version: "v2-edit",
+        version: WORKER_VERSION,
         editTodo: true,
         editStep: true,
         secured: locked,
@@ -512,7 +557,7 @@ export default {
       if (method === "GET" && parts.length === 1) {
         const pages = await queryTodos(env);
         const items = await attachSteps(env, pages.map(itemOf));
-        return json(env, request, { ok: true, items, at: new Date().toISOString() }, 200, noStore);
+        return json(env, request, { ok: true, version: WORKER_VERSION, items, at: new Date().toISOString() }, 200, noStore);
       }
 
       /* POST /todos — 새 할 일(또는 단계가 있는 큰 업무) 추가 */
