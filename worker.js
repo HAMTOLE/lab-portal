@@ -13,14 +13,14 @@
  *   POST /api/admin-login    관리자 PIN 확인
  *   POST /api/submit         학생 신청 접수 → 지메일·노션 전달
  *   POST /api/receipt        출장 후 증빙 후첨·교체 → 지메일·노션 전달 (본인 건 · 정산 전만)
- *   POST /api/admin/settle   관리자 확정/승인/반려/삭제 (반려 시 사유 저장 + 학생 이메일로 반려 사유 메일, 삭제 시 노션 할 일도 함께 삭제)
+ *   POST /api/admin/settle   관리자 확정/승인/반려/삭제 (승인 시 연결된 노션 할 일을 완료 체크, 반려 시 사유 저장 + 학생 이메일로 반려 사유 메일, 삭제 시 노션 할 일도 함께 삭제)
  *   POST /api/admin/tax-invoice  관리자 세금계산서 등록(add)/삭제(delete) (state.taxInvoices)
  */
 
 const STATE_KEY = 'portal-state';
 const DEFAULT_MAIL_TO = 'mynamebiya@gmail.com';
 const MAX_RECEIPTS = 10;   // 신청 1건당 증빙 파일 최대 개수
-const WORKER_VERSION = '2026-12-18-reject-mail';
+const WORKER_VERSION = '2026-12-29-notion-complete';
 
 function isValidEmail(v) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
@@ -158,6 +158,7 @@ async function notifyGas(env, payload) {
       notion: data.notion || 'unknown',
       notionPageId: data.notionPageId || '',
       archived: data.archived || 0,
+      completed: data.completed || 0,
       already: data.already || 0,
       failed: data.failed || 0,
       reason: data.reason || ''
@@ -205,6 +206,14 @@ async function archiveNotionPages(env, ids) {
   if (!list.length) return { notion: 'skipped', reason: 'notionPageId 없음' };
   const r = await notifyGas(env, { action: 'delete', notionPageIds: list, notionPageId: list[0] });
   return { notion: r.notion, archived: r.archived || 0, already: r.already || 0, failed: r.failed || 0, reason: r.reason || '' };
+}
+
+// 청구 승인 시 연결된 노션 할 일을 완료 체크한다 (Apps Script 가 Notion API 로 '완료' 체크박스를 켠다).
+async function completeNotionPages(env, ids) {
+  const list = (ids || []).filter(function (x) { return !!x; });
+  if (!list.length) return { notion: 'skipped', completed: 0, already: 0, failed: 0, reason: 'notionPageId 없음' };
+  const r = await notifyGas(env, { action: 'complete', notionPageIds: list, notionPageId: list[0] });
+  return { notion: r.notion, completed: r.completed || 0, already: r.already || 0, failed: r.failed || 0, reason: r.reason || '' };
 }
 
 export default {
@@ -414,8 +423,10 @@ async function handleRequest(request, env) {
         return json({ ok: false, error: '알 수 없는 action 입니다' }, 400, env);
       }
 
-      // 정산 결과도 노션·메일로 알린다 (출장 확정/승인만)
-      if (body.action === 'settle' || body.action === 'approve') {
+      // 출장 정산 확정은 지금처럼 노션 할 일을 새로 만들고(정산 확정 행) 메일로 알린다.
+      // 청구 승인은 새 할 일을 만들지 않고, 그 신청으로 만든 노션 할 일들을 완료 체크한다.
+      let completeDelivery = null;
+      if (body.action === 'settle') {
         const delivery = await notifyGas(env, {
           type: 'settled',
           request: r,
@@ -425,6 +436,14 @@ async function handleRequest(request, env) {
           mailTo: (state.config && state.config.mailTo) || DEFAULT_MAIL_TO
         });
         rememberNotionPage(r, delivery);
+      } else if (body.action === 'approve') {
+        const completeIds = notionPageIdsOf(r);
+        if (!completeIds.length) {
+          completeDelivery = { notion: 'skipped', completed: 0, already: 0, failed: 0, reason: '이 신청에 연결된 노션 할 일이 없습니다' };
+        } else {
+          try { completeDelivery = await completeNotionPages(env, completeIds); }
+          catch (e) { completeDelivery = { notion: 'failed', completed: 0, already: 0, failed: 0, reason: String(e && e.message ? e.message : e) }; }
+        }
       }
 
       // 반려 사유 메일 — sendMail !== false 이고 받는 사람 이메일이 유효할 때만 학생에게 보낸다
@@ -488,7 +507,7 @@ async function handleRequest(request, env) {
           catch (e) { notion = { notion: 'failed', reason: String(e && e.message ? e.message : e) }; }
         }
       }
-      return json({ ok: true, state: stripBigReceipt(state), notion: notion, delivery: rejectDelivery }, 200, env);
+      return json({ ok: true, state: stripBigReceipt(state), notion: notion, delivery: rejectDelivery, completeDelivery: completeDelivery }, 200, env);
     }
 
     if (path === '/api/admin/tax-invoice' && request.method === 'POST') {
@@ -545,7 +564,7 @@ async function handleRequest(request, env) {
         ok: true,
         service: 'lab-portal-worker',
         version: WORKER_VERSION,
-        features: ['reject-mail', 'tax-invoice', 'notion-delete'],
+        features: ['reject-mail', 'tax-invoice', 'notion-delete', 'notion-complete'],
         state: !!(await loadState(env))
       }, 200, env);
     }

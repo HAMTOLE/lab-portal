@@ -6,6 +6,7 @@
  *   2) 노션 「✅ 은비 오늘 할 일」 DB 에 확인용 행 자동 추가
  *   3) 포털에서 신청을 삭제하면(action: 'delete') 그 신청으로 만든 노션 행도 휴지통으로
  *   4) 관리자가 청구를 반려하면(type: 'reject') 학생(연구자) 이메일로 반려 사유 안내 메일 발송
+ *   5) 포털에서 청구를 승인하면(action: 'complete') 그 신청으로 만든 노션 행을 완료 체크
  *
  * 설정 (Apps Script 편집기 > 프로젝트 설정 > 스크립트 속성)
  *   MAIL_TO        : mynamebiya@gmail.com            (기본값 내장)
@@ -50,6 +51,11 @@ function doPost(e) {
     // 포털에서 신청을 삭제하면 그 신청으로 만든 노션 할 일도 같이 지운다 (아카이브)
     if (String(body.action || '') === 'delete') {
       return jsonOut(deleteNotionPages_(body));
+    }
+
+    // 포털에서 청구를 승인하면 그 신청으로 만든 노션 할 일에 완료 체크를 한다
+    if (String(body.action || '') === 'complete') {
+      return jsonOut(completeNotionPages_(body));
     }
 
     // 관리자가 청구를 반려하면 학생(연구자)에게 반려 사유 메일을 보낸다 (노션 할 일은 만들지 않는다)
@@ -442,6 +448,87 @@ function archiveNotionPage_(token, pageId) {
     }
     lastErr = 'Notion ' + code + ': ' + String(text).slice(0, 140);
     if (code !== 400) break;                      // 본문 문제면 다른 필드명으로 재시도
+  }
+  return lastErr || 'failed';
+}
+
+/* ------------------- 노션 완료 (청구 승인 연동) ------------------- */
+// 포털에서 청구를 승인하면, 그 신청으로 만든 노션 할 일 행의 '완료' 체크박스를 켠다.
+// 받는 값: notionPageIds(배열) 또는 notionPageId(하나). 한 신청 건에 행이 여러 개일 수 있다
+// (접수 · 증빙 후첨 · 정산 확정에서 각각 하나씩).
+function completeNotionPages_(body) {
+  var token = p_('NOTION_TOKEN', '');
+  var ids = [];
+  var list = (body && body.notionPageIds && body.notionPageIds.length) ? body.notionPageIds : [];
+  for (var i = 0; i < list.length; i++) {
+    var v = String(list[i] || '').trim();
+    if (v && ids.indexOf(v) < 0) ids.push(v);
+  }
+  var one = String((body && body.notionPageId) || '').trim();
+  if (one && ids.indexOf(one) < 0) ids.push(one);
+
+  var out = { ok: true, notion: 'skipped', completed: 0, already: 0, failed: 0, reason: '' };
+  if (!token) { out.reason = 'NOTION_TOKEN 미설정'; return out; }
+  if (!ids.length) { out.reason = 'notionPageId 없음 (이 연동 전에 접수된 신청)'; return out; }
+
+  for (var j = 0; j < ids.length; j++) {
+    var res = completeNotionPage_(token, ids[j]);
+    if (res === 'completed') out.completed++;
+    else if (res === 'already') out.already++;
+    else { out.failed++; out.reason += ids[j] + ': ' + res + ' '; }
+  }
+  out.notion = (out.completed || out.already) ? 'completed' : 'failed';
+  return out;
+}
+
+// 페이지 하나의 '완료' 체크박스를 켠다.
+// 이미 완료된 페이지 · 이미 휴지통에 있는 페이지(404/archived)는 실패가 아니라 'already' 로 센다.
+function completeNotionPage_(token, pageId) {
+  var url = 'https://api.notion.com/v1/pages/' + encodeURIComponent(pageId);
+
+  // 1) 지금 상태를 먼저 본다 — 이미 완료·휴지통이면 PATCH 없이 넘긴다.
+  var got = UrlFetchApp.fetch(url, {
+    method: 'get',
+    headers: { 'Authorization': 'Bearer ' + token, 'Notion-Version': NOTION_VERSION },
+    muteHttpExceptions: true
+  });
+  var gcode = got.getResponseCode();
+  var gtext = got.getContentText();
+  if (gcode === 404) return 'already';              // 이미 휴지통에 있거나 지워진 페이지
+  if (gcode >= 200 && gcode < 300) {
+    var page = {};
+    try { page = JSON.parse(gtext) || {}; } catch (e) { page = {}; }
+    if (page.in_trash === true || page.archived === true || page.is_archived === true) return 'already';
+    var prop = page.properties && page.properties['완료'];
+    if (prop && prop.checkbox === true) return 'already';   // 이미 완료 체크가 되어 있다
+  } else if (gcode !== 400) {
+    return 'Notion ' + gcode + ': ' + String(gtext).slice(0, 140);
+  }
+
+  // 2) '완료' 체크박스를 켠다. 버전 문제로 400 이면 예전 버전으로 한 번 더 시도한다.
+  var versions = [NOTION_VERSION, '2022-06-28'];
+  var lastErr = '';
+  for (var i = 0; i < versions.length; i++) {
+    var res = UrlFetchApp.fetch(url, {
+      method: 'patch',
+      contentType: 'application/json',
+      headers: { 'Authorization': 'Bearer ' + token, 'Notion-Version': versions[i] },
+      payload: JSON.stringify({ properties: { '완료': { checkbox: true } } }),
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    var text = res.getContentText();
+    if (code === 404) return 'already';             // 그 사이 지워진 페이지
+    if (code >= 200 && code < 300) {
+      var updated = {};
+      try { updated = JSON.parse(text) || {}; } catch (e) { updated = {}; }
+      var done = updated.properties && updated.properties['완료'];
+      if (done && done.checkbox === true) return 'completed';
+      lastErr = '응답에 완료 표시가 없습니다';
+      continue;                                     // 필드 이름이 달라 그냥 넘어갔을 수 있다
+    }
+    lastErr = 'Notion ' + code + ': ' + String(text).slice(0, 140);
+    if (code !== 400) break;                        // 본문 문제면 다른 버전으로 재시도
   }
   return lastErr || 'failed';
 }

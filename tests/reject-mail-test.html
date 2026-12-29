@@ -125,7 +125,7 @@ ok('상태 씨앗 저장', r.status === 200 && r.data.ok === true, r.status);
 /* 0) /health 버전·기능 표시 */
 r = await call('/health');
 ok('/health 에 version·features(reject-mail) 표시',
-  r.status === 200 && r.data.version === '2026-12-18-reject-mail' && Array.isArray(r.data.features) && r.data.features.includes('reject-mail'), r.data);
+  r.status === 200 && r.data.version === '2026-12-29-notion-complete' && Array.isArray(r.data.features) && r.data.features.includes('reject-mail') && r.data.features.includes('notion-complete'), r.data);
 
 /* 1) students[].email 보존 — 저장·조회에서 그대로 남는다 */
 r = await call('/api/state');
@@ -222,10 +222,17 @@ ok('출장 반려 메일 — 출장비 신청·기간·장소·목적·금액 �
   (m2.body || '').includes('미정 (다녀온 뒤 정산)') && (m2.body || '').includes('출장 목적 확인 서류가 필요합니다.'),
   m2.body);
 
-/* 7) 기존 approve 흐름은 그대로 — 승인 시 기존 정산 메일(mailTo) · 노션 행 */
+/* 7) 기존 approve 흐름 — 2026-12-29부터 승인은 정산 메일·새 노션 행 대신 연결된 노션 행을 완료 체크한다 */
 mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
-notionResponder = (url, body) => (url === 'https://api.notion.com/v1/pages' && body)
-  ? { code: 200, json: { id: 'pg-approve' } } : { code: 200, json: { in_trash: true } };
+notionResponder = (url, body) => {
+  if (url === 'https://api.notion.com/v1/pages' && body) return { code: 200, json: { id: 'pg-approve' } };
+  if (url === 'https://api.notion.com/v1/pages/pg-approve') {
+    if (body && body.in_trash !== undefined) return { code: 200, json: { id: 'pg-approve', in_trash: true } };
+    if (body && body.archived !== undefined) return { code: 200, json: { id: 'pg-approve', archived: true } };
+    return { code: 200, json: { id: 'pg-approve', properties: { '완료': { checkbox: !!body } } } };
+  }
+  return { code: 200, json: { in_trash: true } };
+};
 r = await call('/api/submit', {
   studentId: 's1', pin: '1234',
   request: { id: 'r5', projectId: 'p2', type: 'claim', claimType: '재료비', category: '연구재료비', item: '시약', amount: 50000, date: '2026-12-18', receipts: [], receipt: null }
@@ -235,7 +242,12 @@ ok('접수 메일은 기존처럼 관리자 메일(mailTo)로', mails.length ===
 ok('접수 시 노션 할 일 기존대로 생성', notionCalls.some(c => c.url === 'https://api.notion.com/v1/pages' && c.method === 'POST'), notionCalls.length);
 mails.length = 0; gasBodies.length = 0;
 r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r5', action: 'approve' });
-ok('기존 approve 흐름 정상 (메일 mailTo · 노션 추가)', r.status === 200 && mails.length === 1 && mails[0].to === 'mynamebiya@gmail.com' && /^\[연구비 정산\]/.test(mails[0].subj || ''), [r.status, mails.map(m => [m.to, m.subj])]);
+ok('approve 는 정산 메일·새 노션 행 대신 연결된 행 완료 체크',
+  r.status === 200 && mails.length === 0 && gasBodies.length === 1 && gasBodies[0].action === 'complete' &&
+  Array.isArray(gasBodies[0].notionPageIds) && gasBodies[0].notionPageIds.includes('pg-approve') &&
+  r.data.completeDelivery && r.data.completeDelivery.notion === 'completed' && r.data.completeDelivery.completed === 1 &&
+  notionCalls.some(c => c.url === 'https://api.notion.com/v1/pages/pg-approve' && c.method === 'PATCH' && c.body && c.body.properties && c.body.properties['완료'] && c.body.properties['완료'].checkbox === true),
+  [r.status, mails.length, gasBodies[0] && gasBodies[0].action, r.data.completeDelivery]);
 
 /* 8) 기존 삭제 흐름 그대로 */
 mails.length = 0; gasBodies.length = 0;

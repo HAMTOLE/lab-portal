@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<!-- 청구 승인 → 노션 할 일 자동 완료 점검 (2026-12-29).
+     KV·Notion API·Gmail 을 메모리로 흉내내고 worker.js 와 apps-script.gs 를 그대로 실행한다. -->
+<meta charset="utf-8" />
+<title>청구 승인 · 노션 할 일 자동 완료 점검</title>
+<style>body{font-family:ui-monospace,monospace;font-size:12px;padding:14px}pre{white-space:pre-wrap}.fail{color:#b00}</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const log = [];
+window.__results = log;
+const ok = (name, cond, extra) => {
+  log.push((cond ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : ''));
+  document.getElementById('out').textContent = log.join('\n');
+  return !!cond;
+};
+
+/* ------------------------- Apps Script 흉내 ------------------------- */
+const props = {
+  NOTION_TOKEN: 'secret_test',
+  NOTION_DS_ID: 'ds-1',
+  MAIL_TO: 'mynamebiya@gmail.com',
+  PORTAL_URL: 'https://hamtole.github.io/lab-portal/'
+};
+const notionCalls = [];               // Notion API 로 나간 요청 기록
+const mails = [];
+let notionResponder = (url, method, body) => ({ code: 200, json: { id: 'pg-default', in_trash: true } });
+
+const UrlFetchApp = {
+  fetch(url, opts) {
+    const method = String((opts && opts.method) || 'get').toUpperCase();
+    let body = null;
+    try { body = opts && opts.payload ? JSON.parse(opts.payload) : null; } catch (e) { body = opts && opts.payload; }
+    const version = (opts && opts.headers && opts.headers['Notion-Version']) || '';
+    notionCalls.push({ url, method, body, version });
+    const r = notionResponder(url, method, body) || { code: 200, json: {} };
+    return {
+      getResponseCode: () => r.code,
+      getContentText: () => JSON.stringify(r.json === undefined ? {} : r.json)
+    };
+  }
+};
+const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) };
+const ContentService = {
+  MimeType: { JSON: 'application/json' },
+  createTextOutput(text) {
+    const o = { _t: text, setMimeType() { return o; }, getContentText() { return o._t; } };
+    return o;
+  }
+};
+const Utilities = {
+  base64Decode: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+  newBlob: (b, m, n) => ({ b, m, n }),
+  formatDate: () => '2026-12-29'
+};
+const GmailApp = { sendEmail: (to, subj, body, opts) => { mails.push({ to, subj, body, opts }); } };
+
+const gasSrc = await (await fetch('../apps-script.gs')).text();
+const gas = new Function(
+  'PropertiesService', 'ContentService', 'UrlFetchApp', 'Utilities', 'GmailApp',
+  gasSrc + '\nreturn { doPost: doPost, doGet: doGet, completeNotionPages_: completeNotionPages_, completeNotionPage_: completeNotionPage_, deleteNotionPages_: deleteNotionPages_ };'
+)(PropertiesService, ContentService, UrlFetchApp, Utilities, GmailApp);
+
+const gasCall = (payload) => JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(payload) } }).getContentText());
+
+/* worker.js 는 global fetch 로 Apps Script 를 부른다 → 그 주소만 가로채 GAS 흉내로 넘긴다 */
+const realFetch = window.fetch.bind(window);
+const gasBodies = [];
+window.fetch = async (url, opts) => {
+  if (String(url) === 'https://gas.test/exec') {
+    const body = JSON.parse(opts.body);
+    gasBodies.push(body);
+    const data = gasCall(body);
+    return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  return realFetch(url, opts);
+};
+
+/* ------------------------- Worker 흉내 ------------------------- */
+const worker = (await import('../worker.js')).default;
+const store = new Map();
+const mkEnv = (extra) => Object.assign({
+  LAB_PORTAL_KV: {
+    get: async (k) => (store.has(k) ? store.get(k) : null),
+    put: async (k, v) => { store.set(k, v); }
+  },
+  GAS_WEBHOOK_URL: 'https://gas.test/exec',
+  WEBHOOK_SECRET: ''
+}, extra || {});
+const env = mkEnv();
+const call = async (path, body, useEnv) => {
+  const res = await worker.fetch(new Request('https://x.workers.dev' + path, {
+    method: body !== undefined ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  }), useEnv || env);
+  return { status: res.status, data: await res.json() };
+};
+
+/* 노션 페이지 하나를 흉내내는 기본 응답 — GET 은 미완료, PATCH 는 완료로 바뀐 페이지를 돌려준다 */
+const pageResponder = (overrides = {}) => (url, method, body) => {
+  if (overrides[url]) return overrides[url](method, body);
+  const m = /\/v1\/pages\/([^/]+)$/.exec(url);
+  if (!m) return { code: 200, json: {} };
+  const id = decodeURIComponent(m[1]);
+  const done = method === 'PATCH';
+  return { code: 200, json: { id, properties: { '완료': { checkbox: done } } } };
+};
+
+const seed = {
+  version: 3,
+  config: { adminPin: '0000', mailTo: 'mynamebiya@gmail.com', regUrl: '' },
+  labs: [{ id: 'SMPL', name: 'SMPL' }, { id: 'AEML', name: 'AEML' }],
+  projects: [{ id: 'p1', name: '테스트 과제', lab: 'SMPL', agency: 'NRF', number: 'N-1', start: '2026-03-01', end: '2027-02-28',
+    budgets: [{ category: '연구재료비', planned: 1000000, prior: 0 }, { category: '연구활동비', planned: 1000000, prior: 0 }] }],
+  students: [{ id: 's1', name: '김예슬', lab: 'SMPL', pin: '1234', email: 'yeseul@skku.edu', projects: ['p1'] }],
+  requests: [
+    { id: 'r1', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비', item: '시약', amount: 120000,
+      date: '2026-12-28', studentId: 's1', studentName: '김예슬', status: '대기',
+      notionPageIds: ['pg-1', 'pg-2'], notionPageId: 'pg-1' },
+    { id: 'r2', projectId: 'p1', type: 'claim', claimType: '분석료', category: '연구활동비', item: 'SEM', amount: 50000,
+      date: '2026-12-28', studentId: 's1', studentName: '김예슬', status: '대기' }
+  ],
+  taxInvoices: []
+};
+let r = await call('/api/state', { adminPin: '0000', state: seed });
+ok('상태 씨앗 저장', r.status === 200 && r.data.ok === true, r.status);
+
+/* 0) /health — 새 버전·기능 표시 (f) */
+r = await call('/health');
+ok('/health version = 2026-12-29-notion-complete', r.status === 200 && r.data.version === '2026-12-29-notion-complete', r.data.version);
+ok('/health features 에 notion-complete 포함 · 기존 기능 유지',
+  Array.isArray(r.data.features) &&
+  ['reject-mail', 'tax-invoice', 'notion-delete', 'notion-complete'].every((f) => r.data.features.includes(f)), r.data.features);
+
+/* 1) 승인(approve) → 새 노션 할 일 없이 연결된 페이지 2개를 완료 체크 (a) */
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+notionResponder = pageResponder();
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r1', action: 'approve' });
+let req1 = ((r.data.state || {}).requests || []).find((x) => x.id === 'r1') || {};
+ok('승인 성공(200) · status=승인 저장', r.status === 200 && r.data.ok === true && req1.status === '승인', [r.status, req1.status]);
+ok('승인은 settled 알림을 보내지 않는다 (메일 0통)', mails.length === 0, mails.map((m) => [m.to, m.subj]));
+ok('Apps Script 웹훅은 action=complete · notionPageIds 전체',
+  gasBodies.length === 1 && gasBodies[0].action === 'complete' && gasBodies[0].type === undefined &&
+  JSON.stringify(gasBodies[0].notionPageIds) === '["pg-1","pg-2"]' && gasBodies[0].notionPageId === 'pg-1', gasBodies[0]);
+ok('새 노션 할 일을 만들지 않는다 (POST /v1/pages 없음)',
+  !notionCalls.some((c) => c.url === 'https://api.notion.com/v1/pages' && c.method === 'POST'), notionCalls.map((c) => c.method + ' ' + c.url));
+const patches1 = notionCalls.filter((c) => c.method === 'PATCH');
+ok('두 페이지에 완료 체크 PATCH', patches1.length === 2 &&
+  patches1[0].url === 'https://api.notion.com/v1/pages/pg-1' && patches1[1].url === 'https://api.notion.com/v1/pages/pg-2',
+  patches1.map((c) => c.url));
+ok('PATCH 본문 { properties: { 완료: { checkbox: true } } }',
+  patches1.length === 2 && patches1.every((c) => c.body && c.body.properties && c.body.properties['완료'] && c.body.properties['완료'].checkbox === true), patches1.map((c) => c.body));
+ok('응답 completeDelivery — notion=completed · completed=2',
+  r.data.completeDelivery && r.data.completeDelivery.notion === 'completed' && r.data.completeDelivery.completed === 2 &&
+  r.data.completeDelivery.already === 0 && r.data.completeDelivery.failed === 0, r.data.completeDelivery);
+ok('승인 후에도 신청 건의 notionPageIds 유지', JSON.stringify(req1.notionPageIds) === '["pg-1","pg-2"]', req1.notionPageIds);
+
+/* 2) 연결된 노션 페이지가 없는 건은 skipped · 승인 상태는 정상 저장 (b) */
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r2', action: 'approve' });
+let req2 = ((r.data.state || {}).requests || []).find((x) => x.id === 'r2') || {};
+ok('노션 링크 없는 건 승인 성공 · status=승인', r.status === 200 && r.data.ok === true && req2.status === '승인', [r.status, req2.status]);
+ok('노션 링크 없으면 GAS·노션 호출 없음', gasBodies.length === 0 && notionCalls.length === 0 && mails.length === 0,
+  [gasBodies.length, notionCalls.length, mails.length]);
+ok('completeDelivery.notion = skipped', r.data.completeDelivery && r.data.completeDelivery.notion === 'skipped' && r.data.completeDelivery.completed === 0, r.data.completeDelivery);
+
+/* 3) 이미 완료된 페이지를 다시 승인해도 안전 (already) */
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+notionResponder = pageResponder({
+  'https://api.notion.com/v1/pages/pg-1': () => ({ code: 200, json: { id: 'pg-1', properties: { '완료': { checkbox: true } } } }),
+  'https://api.notion.com/v1/pages/pg-2': () => ({ code: 200, json: { id: 'pg-2', properties: { '완료': { checkbox: true } } } })
+});
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r1', action: 'approve' });
+ok('이미 완료된 페이지 재승인 — already=2 · PATCH 없음',
+  r.status === 200 && r.data.completeDelivery.notion === 'completed' && r.data.completeDelivery.completed === 0 &&
+  r.data.completeDelivery.already === 2 && !notionCalls.some((c) => c.method === 'PATCH'),
+  { d: r.data.completeDelivery, calls: notionCalls.map((c) => c.method + ' ' + c.url) });
+
+/* 4) settle(출장 금액 확정)은 기존대로 settled 알림 + 새 노션 할 일 · 그 뒤 승인하면 둘 다 완료 (c) */
+let nextPage = 0;
+notionResponder = (url, method, body) => {
+  if (url === 'https://api.notion.com/v1/pages' && method === 'POST' && body) { nextPage++; return { code: 200, json: { id: 'pg-settle-' + nextPage } }; }
+  const m = /\/v1\/pages\/([^/]+)$/.exec(url);
+  if (m) return { code: 200, json: { id: decodeURIComponent(m[1]), properties: { '완료': { checkbox: method === 'PATCH' } } } };
+  return { code: 200, json: {} };
+};
+const st = await call('/api/state');
+const stWithTravel = st.data.state;
+stWithTravel.requests = [{
+  id: 'r3', projectId: 'p1', type: 'travel', travelType: '국내출장', place: '부산', purpose: '학회',
+  startDate: '2026-12-20', endDate: '2026-12-21', amount: null, date: '2026-12-18',
+  studentId: 's1', studentName: '김예슬', status: '대기', notionPageIds: ['pg-3'], notionPageId: 'pg-3'
+}];
+await call('/api/state', { adminPin: '0000', state: stWithTravel });
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r3', action: 'settle', amount: 185000, category: '연구활동비' });
+let req3 = ((r.data.state || {}).requests || []).find((x) => x.id === 'r3') || {};
+ok('settle 성공 · status=확정', r.status === 200 && r.data.ok === true && req3.status === '확정' && req3.amount === 185000, [r.status, req3.status, req3.amount]);
+ok('settle 은 기존처럼 type=settled 호출 · 메일 1통',
+  gasBodies.length === 1 && gasBodies[0].type === 'settled' && gasBodies[0].action !== 'complete' &&
+  mails.length === 1 && mails[0].to === 'mynamebiya@gmail.com' && /^\[연구비 정산\]/.test(mails[0].subj || ''),
+  [gasBodies[0] && gasBodies[0].type, mails.map((m) => [m.to, m.subj])]);
+ok('settle 이 새 노션 행을 만들고 rememberNotionPage 동작',
+  notionCalls.some((c) => c.url === 'https://api.notion.com/v1/pages' && c.method === 'POST') &&
+  JSON.stringify(req3.notionPageIds) === '["pg-3","pg-settle-1"]', req3.notionPageIds);
+ok('settle 응답 completeDelivery 는 null', r.data.completeDelivery === null, r.data.completeDelivery);
+
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r3', action: 'approve' });
+req3 = ((r.data.state || {}).requests || []).find((x) => x.id === 'r3') || {};
+const patchesTravel = notionCalls.filter((c) => c.method === 'PATCH');
+ok('출장 건 승인 — 연결된 두 행 모두 완료 체크',
+  r.status === 200 && req3.status === '승인' && gasBodies.length === 1 && gasBodies[0].action === 'complete' &&
+  JSON.stringify(gasBodies[0].notionPageIds) === '["pg-3","pg-settle-1"]' &&
+  patchesTravel.length === 2 && mails.length === 0 && r.data.completeDelivery.completed === 2,
+  { d: r.data.completeDelivery, patches: patchesTravel.map((c) => c.url), mails: mails.length });
+
+/* 5) delete — 기존처럼 노션 행을 휴지통으로 (d) */
+const st2 = (await call('/api/state')).data.state;
+st2.requests = [{ id: 'r4', projectId: 'p1', type: 'claim', category: '연구재료비', item: '시약', amount: 30000,
+  date: '2026-12-28', studentId: 's1', studentName: '김예슬', status: '대기', notionPageIds: ['pg-4'], notionPageId: 'pg-4' }];
+await call('/api/state', { adminPin: '0000', state: st2 });
+notionResponder = (url, method) => {
+  if (method === 'PATCH' && /\/pg-4$/.test(url)) return { code: 200, json: { id: 'pg-4', in_trash: true } };
+  return { code: 200, json: {} };
+};
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r4', action: 'delete' });
+ok('delete 회귀 없음 — 신청 삭제 · action=delete · archived=1 · 메일 0통',
+  r.status === 200 && r.data.ok === true && ((r.data.state || {}).requests || []).length === 0 &&
+  gasBodies.length === 1 && gasBodies[0].action === 'delete' && JSON.stringify(gasBodies[0].notionPageIds) === '["pg-4"]' &&
+  r.data.notion && r.data.notion.notion === 'archived' && r.data.notion.archived === 1 && mails.length === 0,
+  [r.status, gasBodies[0] && gasBodies[0].action, r.data.notion]);
+
+/* 6) reject — 기존처럼 반려 사유 메일 · 노션 완료/아카이브 호출 없음 (d) */
+const st3 = (await call('/api/state')).data.state;
+st3.requests = [{ id: 'r5', projectId: 'p1', type: 'claim', claimType: '재료비', category: '연구재료비', item: '시약', amount: 40000,
+  date: '2026-12-28', studentId: 's1', studentName: '김예슬', status: '대기', notionPageIds: ['pg-5'], notionPageId: 'pg-5' }];
+await call('/api/state', { adminPin: '0000', state: st3 });
+notionResponder = () => ({ code: 200, json: {} });
+mails.length = 0; gasBodies.length = 0; notionCalls.length = 0;
+r = await call('/api/admin/settle', { adminPin: '0000', requestId: 'r5', action: 'reject', reason: '증빙이 누락되었습니다.', email: 'yeseul@skku.edu', sendMail: true });
+let req5 = ((r.data.state || {}).requests || []).find((x) => x.id === 'r5') || {};
+ok('reject 회귀 없음 — 반려 · 사유 저장 · 학생 메일 1통',
+  r.status === 200 && req5.status === '반려' && req5.reason === '증빙이 누락되었습니다.' &&
+  mails.length === 1 && mails[0].to === 'yeseul@skku.edu' && /^\[연구비 청구 반려\]/.test(mails[0].subj || '') &&
+  gasBodies.length === 1 && gasBodies[0].type === 'reject' && r.data.delivery && r.data.delivery.mail === 'sent',
+  [req5.status, mails.map((m) => [m.to, m.subj])]);
+ok('reject 는 노션 호출 없음 · completeDelivery null', notionCalls.length === 0 && r.data.completeDelivery === null,
+  [notionCalls.length, r.data.completeDelivery]);
+
+/* 7) Apps Script 단위 점검 — completeNotionPages_ / completeNotionPage_ (e) */
+/* 7-1) 다중 ID · 중복 제거 · 빈 ID 무시 · notionPageId 추가 */
+notionCalls.length = 0;
+notionResponder = pageResponder();
+let out = gas.completeNotionPages_({ notionPageIds: ['pg-a', 'pg-a', '', 'pg-b'], notionPageId: 'pg-c' });
+const touched = notionCalls.filter((c) => c.method === 'PATCH').map((c) => c.url);
+ok('다중 ID — 중복·빈 값 제거 후 3개 완료 (completed=3 · failed=0)',
+  out.ok === true && out.notion === 'completed' && out.completed === 3 && out.already === 0 && out.failed === 0, out);
+ok('중복·빈 ID 는 한 번만 호출', touched.length === 3 &&
+  touched.join(',') === 'https://api.notion.com/v1/pages/pg-a,https://api.notion.com/v1/pages/pg-b,https://api.notion.com/v1/pages/pg-c', touched);
+ok('모든 Notion 호출에 토큰·버전 헤더 (기본 2025-09-03)',
+  notionCalls.every((c) => c.version === '2025-09-03'), [...new Set(notionCalls.map((c) => c.version))]);
+
+/* 7-2) 빈 ID 목록 → 노션 호출 없이 skipped */
+notionCalls.length = 0;
+out = gas.completeNotionPages_({ notionPageIds: [], notionPageId: '' });
+ok('빈 ID 목록은 skipped · 노션 호출 없음', out.ok === true && out.notion === 'skipped' && out.completed === 0 && out.failed === 0 && notionCalls.length === 0, out);
+
+/* 7-3) 이미 아카이브(in_trash)된 페이지 → already · PATCH 없음 */
+notionCalls.length = 0;
+notionResponder = () => ({ code: 200, json: { id: 'pg-trash', in_trash: true } });
+out = gas.completeNotionPages_({ notionPageId: 'pg-trash' });
+ok('이미 휴지통(in_trash) 페이지 — already=1 · PATCH 없음',
+  out.notion === 'completed' && out.already === 1 && out.completed === 0 && out.failed === 0 &&
+  !notionCalls.some((c) => c.method === 'PATCH'), [out, notionCalls.map((c) => c.method)]);
+
+/* 7-4) 404(이미 지운 페이지) → already */
+notionCalls.length = 0;
+notionResponder = () => ({ code: 404, json: { object: 'error', message: 'Could not find page' } });
+out = gas.completeNotionPages_({ notionPageId: 'pg-gone' });
+ok('404 페이지 — already=1 · failed=0', out.ok === true && out.notion === 'completed' && out.already === 1 && out.failed === 0 &&
+  !notionCalls.some((c) => c.method === 'PATCH'), out);
+
+/* 7-5) 이미 완료 체크된 페이지 → already · PATCH 없음 */
+notionCalls.length = 0;
+notionResponder = () => ({ code: 200, json: { id: 'pg-done', properties: { '완료': { checkbox: true } } } });
+out = gas.completeNotionPages_({ notionPageId: 'pg-done' });
+ok('이미 완료된 페이지 — already=1 · PATCH 없음',
+  out.notion === 'completed' && out.already === 1 && out.completed === 0 && out.failed === 0 &&
+  !notionCalls.some((c) => c.method === 'PATCH'), [out, notionCalls.length]);
+
+/* 7-6) HTTP 500 오류 → failed */
+notionCalls.length = 0;
+notionResponder = () => ({ code: 500, json: { object: 'error', message: 'boom' } });
+out = gas.completeNotionPages_({ notionPageId: 'pg-err' });
+ok('GET 500 오류 — failed=1 · notion=failed · reason 에 상태코드', out.ok === true && out.notion === 'failed' && out.failed === 1 &&
+  out.completed === 0 && /Notion 500/.test(out.reason || ''), out);
+
+/* 7-7) GET 은 되고 PATCH 가 500 → failed */
+notionCalls.length = 0;
+notionResponder = (url, method) => method === 'PATCH'
+  ? { code: 500, json: { object: 'error', message: 'patch boom' } }
+  : { code: 200, json: { id: 'pg-patch-err', properties: { '완료': { checkbox: false } } } };
+out = gas.completeNotionPages_({ notionPageId: 'pg-patch-err' });
+ok('PATCH 500 오류 — failed=1 · notion=failed', out.notion === 'failed' && out.failed === 1 && out.completed === 0 &&
+  /Notion 500/.test(out.reason || ''), out);
+
+/* 7-8) 버전 문제 400 이면 예전 Notion-Version(2022-06-28)으로 한 번 더 시도 */
+notionCalls.length = 0;
+notionResponder = (url, method, body) => {
+  const last = notionCalls[notionCalls.length - 1];
+  if (last.version === '2025-09-03') return { code: 400, json: { object: 'error', message: 'unsupported version' } };
+  return { code: 200, json: { id: 'pg-legacy', properties: { '완료': { checkbox: true } } } };
+};
+out = gas.completeNotionPages_({ notionPageId: 'pg-legacy' });
+ok('400 이면 2022-06-28 버전으로 재시도해 완료',
+  out.notion === 'completed' && out.completed === 1 && out.failed === 0 &&
+  notionCalls.length === 3 && notionCalls[2].version === '2022-06-28' && notionCalls[2].method === 'PATCH',
+  { out, versions: notionCalls.map((c) => c.method + ':' + c.version) });
+
+/* 7-9) NOTION_TOKEN 미설정 → skipped */
+notionCalls.length = 0;
+const savedToken = props.NOTION_TOKEN; delete props.NOTION_TOKEN;
+out = gas.completeNotionPages_({ notionPageId: 'pg-x' });
+props.NOTION_TOKEN = savedToken;
+ok('NOTION_TOKEN 없으면 skipped · 노션 호출 없음', out.ok === true && out.notion === 'skipped' && /NOTION_TOKEN/.test(out.reason || '') && notionCalls.length === 0, out);
+
+/* 8) GAS doPost action:'complete' — 메일 0통 · 노션만 완료 */
+mails.length = 0; notionCalls.length = 0; gasBodies.length = 0;
+notionResponder = pageResponder();
+out = gasCall({ action: 'complete', notionPageIds: ['pg-m'], secret: '' });
+ok('GAS action:complete 직접 호출 — 메일 없음 · notion=completed · completed=1',
+  out.ok === true && out.mail === undefined && out.notion === 'completed' && out.completed === 1 && mails.length === 0, out);
+ok('action:complete 는 doPost 기본 흐름(메일/새 행)으로 빠지지 않는다',
+  !notionCalls.some((c) => c.url === 'https://api.notion.com/v1/pages' && c.method === 'POST'), notionCalls.map((c) => c.method + ' ' + c.url));
+
+/* secret 이 걸려 있으면 complete 도 거부 */
+props.SECRET = 'abc';
+out = gasCall({ action: 'complete', notionPageIds: ['pg-m'], secret: 'nope' });
+ok('secret 불일치면 complete 거부', out.ok === false, out);
+delete props.SECRET;
+
+const passed = log.filter((x) => x.startsWith('PASS')).length;
+const failed = log.filter((x) => x.startsWith('FAIL')).length;
+document.getElementById('out').textContent = 'RESULT ' + passed + ' passed, ' + failed + ' failed\n\n' + log.join('\n');
+window.__done = true;
+window.__fail = failed;
+</script>
+</body>
+</html>

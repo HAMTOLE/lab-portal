@@ -7,6 +7,8 @@
 - 연구실 분리: 학생은 연구실별 전용 링크(`?lab=smpl` / `?lab=aeml`)로 들어오고, 관리자는 화면 안의 `[전체] · [SMPL] · [AEML]` 탭으로 바꿔 봅니다
 - 연동: Cloudflare Worker(KV) + Google Apps Script → 지메일 증빙 첨부 발송, 노션 「✅ 은비 오늘 할 일」 자동 추가, **신청 삭제 시 노션 할 일도 함께 삭제**
 
+> 2026-12-29 갱신 — 관리자가 청구를 **승인**하면 그 신청으로 만든 **노션 할 일이 자동으로 완료 체크**되어 `lab-todo`의 `완료됨` 탭으로 이동합니다(승인할 때 새 노션 할 일을 만들지 않고 연결된 기존 행을 완료 처리). `worker.js`·`apps-script.gs`가 바뀌었으니 **① apps-script.gs 먼저 새 버전 배포 → ② worker.js(Cloudflare `lab-portal-worker`) Deploy** 순서로 반영하세요. Worker `GET /health` 에 `version: '2026-12-29-notion-complete'`, `features` 에 `'notion-complete'` 가 보이면 새 버전입니다.
+
 > 2026-12-18 수정 — 학생 화면 「연구비 사용한 전체 내역」 표의 **증빙 · 상태** 칸에서 `접수 대기` + `🧾 세금계산서 매칭` + `미첨부` + `+증빙 추가` 배지가 카드 오른쪽 밖으로 잘리던 문제를 고쳤습니다. 배지 칸은 줄바꿈되게 하고(`flex-wrap` + `gap`) 칸 너비를 화면 폭에 맞춰 조정했습니다(넓은 화면 320px 한 줄 / 1024 정도 220px 두 줄 / 좁은 창은 표 안 가로 스크롤). `index.html`만 바뀌었으니 **Worker·Apps Script 재배포는 필요 없습니다**.
 
 > 2026-12-18 갱신 — 관리자가 청구를 **반려**할 때 사유를 입력하는 모달이 뜨고, 참여 학생에 등록된 **이메일로 반려 사유 안내 메일**을 보낼 수 있습니다. 학생 화면 전체 내역의 반려 건에는 `반려 사유: …` 줄이 표시됩니다. `worker.js`·`apps-script.gs`·`index.html`이 함께 바뀌었으니 **apps-script.gs 먼저 새 버전 배포 → worker.js 재배포** 후 사용하세요.
@@ -164,6 +166,15 @@
 - Apps Script `doPost` 는 `type === 'reject'` 또는 `action === 'reject'` 를 받아 **학생 이메일**로 `[연구비 청구 반려]` 안내 메일을 보냅니다(기존 신청·증빙·삭제 웹훅과 노션 할 일 생성은 그대로). 노션 할 일은 반려 메일로 만들지 않습니다.
 - 학생 화면 `연구비 사용한 전체 내역` 의 `반려` 행에는 `반려` 배지 아래 붉은 톤의 `반려 사유: …` 줄이 표시됩니다.
 - 적용 순서: ① `apps-script.gs` 를 새 버전으로 배포(배포 → 배포 관리 → 기존 배포 수정 → 버전: 새 버전 → 배포) ② `worker.js` 를 Worker **Edit code** 에 붙여 **Deploy**. Worker `GET /health` 에 `version: '2026-12-18-reject-mail'`, `features: ['reject-mail', …]` 가 보이면 새 버전입니다.
+
+### 청구 승인 ↔ 노션 할 일 자동 완료 (2026-12-29)
+
+- 관리자가 `접수 · 정산 처리` 에서 청구를 **승인**하면, 그 신청으로 만든 노션 할 일 행의 `완료` 체크박스를 켑니다. `lab-todo` 목록에서는 사라지고 `완료됨` 탭으로 옮겨집니다.
+- 승인할 때는 새 노션 할 일을 만들지 않고(예전에는 `settled` 알림으로 행이 하나 더 생겼습니다) 신청 건에 연결된 `notionPageIds` 를 **전부** 완료 처리합니다. 출장 건은 `정산 확정(settle)` 이 만든 행까지 함께 완료됩니다.
+- 승인 요청은 `POST /api/admin/settle { action: 'approve' }` → Worker → Apps Script `{ action: 'complete', notionPageIds: [...] }` → Notion API `GET`(이미 완료·휴지통인지 확인) → `PATCH /v1/pages/{id}` `{ properties: { '완료': { checkbox: true } } }` 순서입니다.
+- 이미 완료된 페이지 · 이미 휴지통에 있는 페이지(404/archived)는 실패가 아니라 `already` 로 셉니다. 노션 쪽이 실패해도 포털 승인은 그대로 성공하며 응답의 `completeDelivery`(`completed` / `already` / `failed` / `skipped`)로 결과를 돌려줍니다. 노션 링크가 없는 건은 `skipped`.
+- 반려(`reject`)는 노션을 건드리지 않습니다(기존과 같음). 정산 확정(`settle`)의 기존 메일·새 행 생성도 그대로입니다.
+- 적용 순서: ① `apps-script.gs` 를 새 버전으로 배포(배포 → 배포 관리 → 기존 배포 수정 → 버전: 새 버전 → 배포) ② `worker.js` 를 Worker **Edit code** 에 붙여 **Deploy**. Worker `GET /health` 에 `version: '2026-12-29-notion-complete'`, `features: ['reject-mail', 'tax-invoice', 'notion-delete', 'notion-complete']` 가 보이면 새 버전입니다.
 
 ## 보안 참고
 
